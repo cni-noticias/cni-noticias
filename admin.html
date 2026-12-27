@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CNI NOTÍCIAS — Central Editorial</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f3f6fa;color:#172338;font:15px Arial,sans-serif}
+header{background:#102b4e;color:white;padding:22px max(20px,calc((100% - 1100px)/2))}
+main{max-width:1100px;margin:28px auto;padding:0 18px}.card{background:white;border:1px solid #dce4ee;border-radius:12px;padding:20px;margin:16px 0;box-shadow:0 4px 16px #102b4e0a}
+h1{margin:0;font-size:22px}h2{font-size:18px;margin:0 0 14px}.muted{color:#63738a;font-size:13px}
+input{width:100%;padding:12px;border:1px solid #ccd6e2;border-radius:8px;margin:6px 0 12px}
+button{border:0;border-radius:8px;padding:10px 14px;background:#145ca8;color:white;cursor:pointer;margin:4px 6px 4px 0}
+button.secondary{background:#52657d}button.reject{background:#9b2c35}.row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.item{border-top:1px solid #e5eaf0;padding:14px 0}.item a{color:#155da7;font-weight:bold}.item p{line-height:1.45}
+@media(max-width:650px){.row{grid-template-columns:1fr}}
+</style></head><body>
+<header><h1>CNI NOTÍCIAS · CENTRAL EDITORIAL</h1><div class="muted" style="color:#d6e4f5">Cadastro de fontes, coleta RSS/Atom e revisão humana</div></header>
+<main>
+<div class="card"><h2>Acesso administrativo</h2><label>Chave administrativa</label><input id="token" type="password" placeholder="Cole aqui a chave criada na hospedagem"><button onclick="saveToken()">Acessar painel</button><span id="authmsg" class="muted"></span></div>
+<div class="card"><h2>Cadastrar fonte RSS/Atom</h2><div class="row"><div><label>Nome da fonte</label><input id="name" placeholder="Ex.: Agência de notícias"></div><div><label>URL do feed</label><input id="feed" placeholder="https://exemplo.com/feed"></div></div><button onclick="addSource()">Cadastrar fonte</button><button class="secondary" onclick="runIngest()">Coletar agora</button><button class="secondary" onclick="loadAll()">Atualizar painel</button><p id="status" class="muted"></p></div>
+<div class="card"><h2>Fontes cadastradas</h2><div id="sources" class="muted">Aguardando acesso.</div></div>
+<div class="card"><h2>Fila de revisão editorial</h2><p class="muted">As notícias chegam como pendentes. Só aparecem no feed público depois da aprovação editorial.</p><div id="queue"></div></div>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+function token(){return sessionStorage.getItem('cni_admin_token')||$('token').value.trim()}
+function saveToken(){sessionStorage.setItem('cni_admin_token',$('token').value.trim());loadAll()}
+async function api(path,method='GET',body){const r=await fetch('/api'+path,{method,headers:{'content-type':'application/json','authorization':'Bearer '+token()},body:body?JSON.stringify(body):undefined});const d=await r.json();if(!r.ok)throw Error(d.error||'Falha na solicitação');return d}
+async function loadAll(){try{const [s,q]=await Promise.all([api('/sources'),api('/editorial/queue')]);$('sources').innerHTML=(s.sources||[]).map(x=>`<div class="item"><b>${esc(x.name)}</b><br><a href="${esc(x.feed_url)}" target="_blank" rel="noopener">${esc(x.feed_url)}</a><div class="muted">Última coleta: ${esc(x.last_checked||'ainda não coletada')} ${x.last_error?' · Erro: '+esc(x.last_error):''}</div></div>`).join('')||'Nenhuma fonte cadastrada.';$('queue').innerHTML=(q.articles||[]).map(x=>`<div class="item"><a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.title)}</a><div class="muted">${esc(x.source_name)} · ${esc(x.published_at||x.created_at||'')}</div><p>${esc(x.summary||'Sem resumo fornecido pelo feed.')}</p><button onclick="decide(${x.id},'approve')">Aprovar</button><button class="reject" onclick="decide(${x.id},'reject')">Rejeitar</button></div>`).join('')||'Nenhuma matéria aguardando revisão.';$('authmsg').textContent='Acesso autorizado.'}catch(e){$('authmsg').textContent=e.message}}
+function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+async function addSource(){try{await api('/sources','POST',{name:$('name').value,feed_url:$('feed').value});$('status').textContent='Fonte cadastrada.';$('name').value='';$('feed').value='';await loadAll()}catch(e){$('status').textContent=e.message}}
+async function runIngest(){try{const d=await api('/ingest','POST',{});$('status').textContent=`Coleta concluída: ${d.sources_checked} fontes; ${d.articles_added} novas matérias; ${d.failures.length} falhas.`;await loadAll()}catch(e){$('status').textContent=e.message}}
+async function decide(id,action){try{await api(`/articles/${id}/${action}`,'POST',{});await loadAll()}catch(e){alert(e.message)}}
+</script></body></html>
