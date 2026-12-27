@@ -1,0 +1,141 @@
+const JSON_HEADERS = { "content-type": "application/json; charset=utf-8" };
+
+function json(data, status = 200) {
+  return new Response(JSON.stringify(data, null, 2), { status, headers: JSON_HEADERS });
+}
+function cors(response) {
+  const h = new Headers(response.headers);
+  h.set("access-control-allow-origin", "*");
+  h.set("access-control-allow-methods", "GET,POST,OPTIONS");
+  h.set("access-control-allow-headers", "content-type,authorization");
+  return new Response(response.body, { status: response.status, headers: h });
+}
+function decodeXml(s = "") {
+  return s.replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1")
+    .replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">")
+    .replace(/&quot;/g, '"').replace(/&apos;/g, "'")
+    .replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n)))
+    .replace(/&#x([0-9a-f]+);/gi, (_, n) => String.fromCodePoint(parseInt(n, 16)))
+    .replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
+}
+function tag(block, name) {
+  const re = new RegExp(`<${name}(?:\\s[^>]*)?>([\\s\\S]*?)<\\/${name}\\s*>`, "i");
+  const m = block.match(re);
+  return m ? decodeXml(m[1]) : "";
+}
+function parseFeed(xml, isAtom = false) {
+  const chunks = isAtom
+    ? [...xml.matchAll(/<entry(?:\s[^>]*)?>([\s\S]*?)<\/entry>/gi)].map(m => m[1])
+    : [...xml.matchAll(/<item(?:\s[^>]*)?>([\s\S]*?)<\/item>/gi)].map(m => m[1]);
+  return chunks.map(block => {
+    let link = "";
+    if (isAtom) {
+      const lm = block.match(/<link\b[^>]*href=["']([^"']+)["'][^>]*\/?>/i);
+      link = lm ? lm[1] : tag(block, "id");
+    } else link = tag(block, "link");
+    return {
+      title: tag(block, "title"),
+      url: link.trim(),
+      summary: tag(block, isAtom ? "summary" : "description").slice(0, 3000),
+      published_at: tag(block, "pubDate") || tag(block, "published") || tag(block, "updated") || null
+    };
+  }).filter(x => x.title && x.url && /^https?:\/\//i.test(x.url));
+}
+async function requireAdmin(request, env) {
+  const expected = env.ADMIN_TOKEN;
+  if (!expected) return false;
+  return request.headers.get("authorization") === `Bearer ${expected}`;
+}
+async function ingest(env) {
+  const { results: sources } = await env.DB.prepare(
+    "SELECT id, name, feed_url FROM sources WHERE active = 1"
+  ).all();
+  let added = 0, failed = [];
+  for (const source of sources || []) {
+    try {
+      const res = await fetch(source.feed_url, {
+        headers: { "user-agent": "CNI-Noticias/2.0 (+feed reader)" },
+        signal: AbortSignal.timeout(12000)
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const xml = await res.text();
+      const atom = /<feed[\s>]/i.test(xml);
+      const items = parseFeed(xml, atom);
+      for (const item of items.slice(0, 30)) {
+        const result = await env.DB.prepare(
+          `INSERT OR IGNORE INTO articles
+           (source_id,title,url,summary,published_at,status,created_at)
+           VALUES(?,?,?,?,?,'pending',CURRENT_TIMESTAMP)`
+        ).bind(source.id, item.title, item.url, item.summary, item.published_at).run();
+        if (result.meta?.changes) added += result.meta.changes;
+      }
+      await env.DB.prepare("UPDATE sources SET last_checked=CURRENT_TIMESTAMP,last_error=NULL WHERE id=?").bind(source.id).run();
+    } catch (e) {
+      failed.push({ source: source.name, error: String(e.message || e).slice(0, 200) });
+      await env.DB.prepare("UPDATE sources SET last_checked=CURRENT_TIMESTAMP,last_error=? WHERE id=?")
+        .bind(String(e.message || e).slice(0, 200), source.id).run();
+    }
+  }
+  return { sources_checked: sources?.length || 0, articles_added: added, failures: failed };
+}
+async function handle(request, env) {
+  const url = new URL(request.url);
+  const path = url.pathname;
+  if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: {
+    "access-control-allow-origin": "*", "access-control-allow-methods": "GET,POST,OPTIONS",
+    "access-control-allow-headers": "content-type,authorization"
+  }});
+  if (path === "/api/health") return json({ ok: true, service: "CNI NOTÍCIAS API", version: "2.0" });
+  if (path === "/api/feed" && request.method === "GET") {
+    const { results } = await env.DB.prepare(
+      "SELECT id,title,url,summary,published_at,approved_at FROM articles WHERE status='approved' ORDER BY COALESCE(published_at,created_at) DESC LIMIT 50"
+    ).all();
+    return json({ articles: results || [] });
+  }
+  if (path === "/api/sources" && request.method === "GET") {
+    const { results } = await env.DB.prepare(
+      "SELECT id,name,feed_url,active,last_checked,last_error FROM sources ORDER BY name"
+    ).all();
+    return json({ sources: results || [] });
+  }
+  if (path.startsWith("/api/") && !(await requireAdmin(request, env))) {
+    return json({ error: "Acesso administrativo não autorizado." }, 401);
+  }
+  if (path === "/api/sources" && request.method === "POST") {
+    const body = await request.json();
+    if (!body.name || !body.feed_url || !/^https?:\/\//i.test(body.feed_url)) return json({ error: "Informe nome e URL RSS/Atom válida." }, 400);
+    const result = await env.DB.prepare(
+      "INSERT INTO sources(name,feed_url,active,created_at) VALUES(?,?,1,CURRENT_TIMESTAMP)"
+    ).bind(String(body.name).slice(0,120), String(body.feed_url).slice(0,1000)).run();
+    return json({ ok: true, id: result.meta.last_row_id }, 201);
+  }
+  if (path === "/api/ingest" && request.method === "POST") return json(await ingest(env));
+  if (path === "/api/editorial/queue" && request.method === "GET") {
+    const { results } = await env.DB.prepare(
+      "SELECT a.id,a.title,a.url,a.summary,a.published_at,a.created_at,s.name AS source_name FROM articles a JOIN sources s ON s.id=a.source_id WHERE a.status='pending' ORDER BY a.created_at DESC LIMIT 100"
+    ).all();
+    return json({ articles: results || [] });
+  }
+  const action = path.match(/^\/api\/articles\/(\d+)\/(approve|reject)$/);
+  if (action && request.method === "POST") {
+    const status = action[2] === "approve" ? "approved" : "rejected";
+    await env.DB.prepare(
+      "UPDATE articles SET status=?, approved_at=CASE WHEN ?='approved' THEN CURRENT_TIMESTAMP ELSE NULL END WHERE id=?"
+    ).bind(status, status, Number(action[1])).run();
+    return json({ ok: true, id: Number(action[1]), status });
+  }
+  return json({ error: "Rota não encontrada." }, 404);
+}
+export default {
+  async fetch(request, env) {
+    const url = new URL(request.url);
+    if (url.pathname.startsWith("/api/")) {
+      try { return cors(await handle(request, env)); }
+      catch (e) { return cors(json({ error: "Erro interno", detail: String(e.message || e) }, 500)); }
+    }
+    return env.ASSETS.fetch(request);
+  },
+  async scheduled(controller, env, ctx) {
+    ctx.waitUntil(ingest(env));
+  }
+};
