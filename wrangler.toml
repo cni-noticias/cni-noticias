@@ -1,0 +1,15 @@
+name = "cni-noticias"
+main = "src/worker.js"
+compatibility_date = "2026-12-27"
+
+[assets]
+directory = "./public"
+binding = "ASSETS"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "cni-noticias-db"
+database_id = "COLE_AQUI_O_ID_DO_BANCO_D1"
+
+[triggers]
+crons = ["*/5 * * * *"]

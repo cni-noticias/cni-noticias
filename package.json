@@ -1,0 +1,13 @@
+{
+  "name": "cni-noticias",
+  "version": "2.0.0",
+  "private": true,
+  "scripts": {
+    "deploy": "wrangler deploy",
+    "db:create": "wrangler d1 create cni-noticias-db",
+    "db:init": "wrangler d1 execute cni-noticias-db --file=./schema.sql --remote"
+  },
+  "devDependencies": {
+    "wrangler": "^4.0.0"
+  }
+}
