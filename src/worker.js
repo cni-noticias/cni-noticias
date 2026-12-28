@@ -124,6 +124,138 @@ async function handle(request, env) {
     ).bind(status, status, Number(action[1])).run();
     return json({ ok: true, id: Number(action[1]), status });
   }
+  
+  // EDITOR DE PUBLICAÇÕES PRÓPRIAS — CNI NOTÍCIAS
+
+  // Listar publicações
+  if (path === "/api/editorial/posts" && request.method === "GET") {
+    const { results } = await env.DB.prepare(
+      "SELECT * FROM editorial_posts ORDER BY updated_at DESC LIMIT 200"
+    ).all();
+    return json({ posts: results || [] });
+  }
+
+  // Consultar publicação individual
+  const postRoute = path.match(/^\/api\/editorial\/posts\/(\d+)$/);
+
+  if (postRoute && request.method === "GET") {
+    const post = await env.DB.prepare(
+      "SELECT * FROM editorial_posts WHERE id = ?"
+    ).bind(Number(postRoute[1])).first();
+
+    if (!post) return json({ error: "Publicação não encontrada." }, 404);
+    return json({ post });
+  }
+
+  // Criar publicação
+  if (path === "/api/editorial/posts" && request.method === "POST") {
+    const body = await request.json();
+
+    if (!body.title || !body.content || !body.category) {
+      return json({ error: "Informe título, conteúdo e categoria." }, 400);
+    }
+
+    const title = String(body.title).trim().slice(0, 250);
+    const content = String(body.content).slice(0, 100000);
+
+    const slugBase = title
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-|-$/g, "")
+      .slice(0, 150) || "publicacao";
+
+    const slug = slugBase + "-" + Date.now();
+
+    const result = await env.DB.prepare(
+      `INSERT INTO editorial_posts
+      (title, subtitle, slug, content, cover_image, category, author, status)
+      VALUES (?, ?, ?, ?, ?, ?, ?, 'draft')`
+    ).bind(
+      title,
+      String(body.subtitle || "").slice(0, 300),
+      slug,
+      content,
+      String(body.cover_image || "").slice(0, 2000),
+      String(body.category).trim().slice(0, 100),
+      String(body.author || "").slice(0, 120)
+    ).run();
+
+    return json({
+      ok: true,
+      id: result.meta.last_row_id,
+      status: "draft"
+    }, 201);
+  }
+
+  // Atualizar publicação
+  if (postRoute && request.method === "PUT") {
+    const body = await request.json();
+
+    const result = await env.DB.prepare(
+      `UPDATE editorial_posts SET
+      title = COALESCE(?, title),
+      subtitle = COALESCE(?, subtitle),
+      content = COALESCE(?, content),
+      cover_image = COALESCE(?, cover_image),
+      category = COALESCE(?, category),
+      author = COALESCE(?, author),
+      updated_at = CURRENT_TIMESTAMP
+      WHERE id = ?`
+    ).bind(
+      body.title == null ? null : String(body.title).trim().slice(0, 250),
+      body.subtitle == null ? null : String(body.subtitle).slice(0, 300),
+      body.content == null ? null : String(body.content).slice(0, 100000),
+      body.cover_image == null ? null : String(body.cover_image).slice(0, 2000),
+      body.category == null ? null : String(body.category).slice(0, 100),
+      body.author == null ? null : String(body.author).slice(0, 120),
+      Number(postRoute[1])
+    ).run();
+
+    if (!result.meta.changes) {
+      return json({ error: "Publicação não encontrada." }, 404);
+    }
+
+    return json({ ok: true, id: Number(postRoute[1]) });
+  }
+
+  // Publicar ou arquivar
+  const postAction = path.match(
+    /^\/api\/editorial\/posts\/(\d+)\/(publish|archive)$/
+  );
+
+  if (postAction && request.method === "POST") {
+    const id = Number(postAction[1]);
+    const action = postAction[2];
+
+    const result = action === "publish"
+      ? await env.DB.prepare(
+          `UPDATE editorial_posts
+           SET status = 'published',
+               published_at = CURRENT_TIMESTAMP,
+               updated_at = CURRENT_TIMESTAMP
+           WHERE id = ?`
+        ).bind(id).run()
+      : await env.DB.prepare(
+          `UPDATE editorial_posts
+           SET status = 'archived',
+               updated_at = CURRENT_TIMESTAMP
+           WHERE id = ?`
+        ).bind(id).run();
+
+    if (!result.meta.changes) {
+      return json({ error: "Publicação não encontrada." }, 404);
+    }
+
+    return json({
+      ok: true,
+      id,
+      status: action === "publish" ? "published" : "archived"
+    });
+  }
+
+  // FIM DO EDITOR DE PUBLICAÇÕES PRÓPRIAS
   return json({ error: "Rota não encontrada." }, 404);
 }
 export default {
