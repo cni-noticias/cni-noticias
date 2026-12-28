@@ -1,32 +1,309 @@
+
 <!doctype html>
-<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
 <title>CNI NOTÍCIAS — Central Editorial</title>
 <style>
-*{box-sizing:border-box}body{margin:0;background:#f3f6fa;color:#172338;font:15px Arial,sans-serif}
+*{box-sizing:border-box}
+body{margin:0;background:#f3f6fa;color:#172338;font:15px Arial,sans-serif}
 header{background:#102b4e;color:white;padding:22px max(20px,calc((100% - 1100px)/2))}
-main{max-width:1100px;margin:28px auto;padding:0 18px}.card{background:white;border:1px solid #dce4ee;border-radius:12px;padding:20px;margin:16px 0;box-shadow:0 4px 16px #102b4e0a}
-h1{margin:0;font-size:22px}h2{font-size:18px;margin:0 0 14px}.muted{color:#63738a;font-size:13px}
-input{width:100%;padding:12px;border:1px solid #ccd6e2;border-radius:8px;margin:6px 0 12px}
+main{max-width:1100px;margin:28px auto;padding:0 18px}
+.card{background:white;border:1px solid #dce4ee;border-radius:12px;padding:20px;margin:16px 0;box-shadow:0 4px 16px #102b4e0a}
+h1{margin:0;font-size:22px}
+h2{font-size:18px;margin:0 0 14px}
+h3{font-size:16px}
+.muted{color:#63738a;font-size:13px}
+input,textarea{width:100%;padding:12px;border:1px solid #ccd6e2;border-radius:8px;margin:6px 0 12px;font:inherit}
+textarea{min-height:180px;resize:vertical}
 button{border:0;border-radius:8px;padding:10px 14px;background:#145ca8;color:white;cursor:pointer;margin:4px 6px 4px 0}
-button.secondary{background:#52657d}button.reject{background:#9b2c35}.row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-.item{border-top:1px solid #e5eaf0;padding:14px 0}.item a{color:#155da7;font-weight:bold}.item p{line-height:1.45}
+button.secondary{background:#52657d}
+button.reject{background:#9b2c35}
+button:disabled{opacity:.5;cursor:not-allowed}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.item{border-top:1px solid #e5eaf0;padding:14px 0}
+.item a{color:#155da7;font-weight:bold}
+.item p{line-height:1.45;white-space:pre-wrap}
+.status{font-size:12px;font-weight:bold;color:#145ca8}
 @media(max-width:650px){.row{grid-template-columns:1fr}}
-</style></head><body>
-<header><h1>CNI NOTÍCIAS · CENTRAL EDITORIAL</h1><div class="muted" style="color:#d6e4f5">Cadastro de fontes, coleta RSS/Atom e revisão humana</div></header>
+</style>
+</head>
+<body>
+<header>
+<h1>CNI NOTÍCIAS · CENTRAL EDITORIAL</h1>
+<div class="muted" style="color:#d6e4f5">Inteligência de notícias e publicações próprias</div>
+</header>
+
 <main>
-<div class="card"><h2>Acesso administrativo</h2><label>Chave administrativa</label><input id="token" type="password" placeholder="Cole aqui a chave criada na hospedagem"><button onclick="saveToken()">Acessar painel</button><span id="authmsg" class="muted"></span></div>
-<div class="card"><h2>Cadastrar fonte RSS/Atom</h2><div class="row"><div><label>Nome da fonte</label><input id="name" placeholder="Ex.: Agência de notícias"></div><div><label>URL do feed</label><input id="feed" placeholder="https://exemplo.com/feed"></div></div><button onclick="addSource()">Cadastrar fonte</button><button class="secondary" onclick="runIngest()">Coletar agora</button><button class="secondary" onclick="loadAll()">Atualizar painel</button><p id="status" class="muted"></p></div>
-<div class="card"><h2>Fontes cadastradas</h2><div id="sources" class="muted">Aguardando acesso.</div></div>
-<div class="card"><h2>Fila de revisão editorial</h2><p class="muted">As notícias chegam como pendentes. Só aparecem no feed público depois da aprovação editorial.</p><div id="queue"></div></div>
+
+<div class="card">
+<h2>Acesso administrativo</h2>
+<label>Chave administrativa</label>
+<input id="token" type="password" placeholder="Cole aqui sua chave administrativa">
+<button onclick="saveToken()">Acessar painel</button>
+<span id="authmsg" class="muted"></span>
+</div>
+
+<div class="card">
+<h2>Cadastrar fonte RSS/Atom</h2>
+<div class="row">
+<div>
+<label>Nome da fonte</label>
+<input id="name" placeholder="Ex.: Agência de notícias">
+</div>
+<div>
+<label>URL do feed</label>
+<input id="feed" placeholder="https://exemplo.com/feed">
+</div>
+</div>
+<button onclick="addSource()">Cadastrar fonte</button>
+<button class="secondary" onclick="runIngest()">Coletar agora</button>
+<button class="secondary" onclick="loadAll()">Atualizar painel</button>
+<p id="status" class="muted"></p>
+</div>
+
+<div class="card">
+<h2>Fontes cadastradas</h2>
+<div id="sources" class="muted">Aguardando acesso.</div>
+</div>
+
+<div class="card">
+<h2>Fila de revisão editorial</h2>
+<p class="muted">Notícias externas recebidas pelos feeds RSS.</p>
+<div id="queue"></div>
+</div>
+
+<!-- EDITOR DE PUBLICAÇÕES PRÓPRIAS -->
+<div class="card">
+<h2>Editor de Publicações Próprias</h2>
+<p class="muted">Crie, edite, salve, publique e arquive matérias do CNI NOTÍCIAS.</p>
+
+<input type="hidden" id="postId">
+
+<label>Título da matéria</label>
+<input id="postTitle" maxlength="250" placeholder="Digite o título">
+
+<label>Subtítulo</label>
+<input id="postSubtitle" maxlength="300" placeholder="Digite o subtítulo">
+
+<div class="row">
+<div>
+<label>Categoria</label>
+<input id="postCategory" placeholder="Ex.: Política, Economia, Brasil">
+</div>
+<div>
+<label>Autor</label>
+<input id="postAuthor" placeholder="Nome do autor">
+</div>
+</div>
+
+<label>Imagem de capa (URL)</label>
+<input id="postImage" placeholder="https://site.com/imagem.jpg">
+
+<label>Conteúdo da matéria</label>
+<textarea id="postContent" placeholder="Escreva aqui o conteúdo completo da publicação..."></textarea>
+
+<p id="postStatus" class="muted">Nova publicação — ainda não salva.</p>
+
+<button onclick="savePost()">Salvar rascunho</button>
+<button class="secondary" onclick="publishPost()">Publicar matéria</button>
+<button class="reject" onclick="archivePost()">Arquivar</button>
+<button class="secondary" onclick="newPost()">Nova matéria</button>
+</div>
+
+<div class="card">
+<h2>Minhas publicações</h2>
+<div id="posts" class="muted">Aguardando acesso.</div>
+</div>
+
 </main>
+
 <script>
 const $=id=>document.getElementById(id);
-function token(){return sessionStorage.getItem('cni_admin_token')||$('token').value.trim()}
-function saveToken(){sessionStorage.setItem('cni_admin_token',$('token').value.trim());loadAll()}
-async function api(path,method='GET',body){const r=await fetch('/api'+path,{method,headers:{'content-type':'application/json','authorization':'Bearer '+token()},body:body?JSON.stringify(body):undefined});const d=await r.json();if(!r.ok)throw Error(d.error||'Falha na solicitação');return d}
-async function loadAll(){try{const [s,q]=await Promise.all([api('/sources'),api('/editorial/queue')]);$('sources').innerHTML=(s.sources||[]).map(x=>`<div class="item"><b>${esc(x.name)}</b><br><a href="${esc(x.feed_url)}" target="_blank" rel="noopener">${esc(x.feed_url)}</a><div class="muted">Última coleta: ${esc(x.last_checked||'ainda não coletada')} ${x.last_error?' · Erro: '+esc(x.last_error):''}</div></div>`).join('')||'Nenhuma fonte cadastrada.';$('queue').innerHTML=(q.articles||[]).map(x=>`<div class="item"><a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.title)}</a><div class="muted">${esc(x.source_name)} · ${esc(x.published_at||x.created_at||'')}</div><p>${esc(x.summary||'Sem resumo fornecido pelo feed.')}</p><button onclick="decide(${x.id},'approve')">Aprovar</button><button class="reject" onclick="decide(${x.id},'reject')">Rejeitar</button></div>`).join('')||'Nenhuma matéria aguardando revisão.';$('authmsg').textContent='Acesso autorizado.'}catch(e){$('authmsg').textContent=e.message}}
-function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
-async function addSource(){try{await api('/sources','POST',{name:$('name').value,feed_url:$('feed').value});$('status').textContent='Fonte cadastrada.';$('name').value='';$('feed').value='';await loadAll()}catch(e){$('status').textContent=e.message}}
-async function runIngest(){try{const d=await api('/ingest','POST',{});$('status').textContent=`Coleta concluída: ${d.sources_checked} fontes; ${d.articles_added} novas matérias; ${d.failures.length} falhas.`;await loadAll()}catch(e){$('status').textContent=e.message}}
-async function decide(id,action){try{await api(`/articles/${id}/${action}`,'POST',{});await loadAll()}catch(e){alert(e.message)}}
-</script></body></html>
+
+function token(){
+ return sessionStorage.getItem('cni_admin_token')||$('token').value.trim();
+}
+
+function saveToken(){
+ const value=$('token').value.trim();
+ if(!value){$('authmsg').textContent='Informe a chave administrativa.';return;}
+ sessionStorage.setItem('cni_admin_token',value);
+ loadAll();
+}
+
+async function api(path,method='GET',body){
+ const r=await fetch('/api'+path,{
+  method,
+  headers:{
+   'content-type':'application/json',
+   'authorization':'Bearer '+token()
+  },
+  body:body===undefined?undefined:JSON.stringify(body)
+ });
+ const d=await r.json();
+ if(!r.ok)throw Error(d.error||'Falha na solicitação');
+ return d;
+}
+
+function esc(s){
+ return String(s??'').replace(/[&<>"']/g,c=>({
+  '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
+ }[c]));
+}
+
+async function loadAll(){
+ try{
+  const [s,q,p]=await Promise.all([
+   api('/sources'),
+   api('/editorial/queue'),
+   api('/editorial/posts')
+  ]);
+
+  $('sources').innerHTML=(s.sources||[]).map(x=>
+   `<div class="item">
+    <b>${esc(x.name)}</b><br>
+    <a href="${esc(x.feed_url)}" target="_blank" rel="noopener">${esc(x.feed_url)}</a>
+    <div class="muted">Última coleta: ${esc(x.last_checked||'ainda não coletada')} ${x.last_error?' · Erro: '+esc(x.last_error):''}</div>
+   </div>`
+  ).join('')||'Nenhuma fonte cadastrada.';
+
+  $('queue').innerHTML=(q.articles||[]).map(x=>
+   `<div class="item">
+    <a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.title)}</a>
+    <div class="muted">${esc(x.source_name)} · ${esc(x.published_at||x.created_at||'')}</div>
+    <p>${esc(x.summary||'Sem resumo fornecido pelo feed.')}</p>
+    <button onclick="decide(${Number(x.id)},'approve')">Aprovar</button>
+    <button class="reject" onclick="decide(${Number(x.id)},'reject')">Rejeitar</button>
+   </div>`
+  ).join('')||'Nenhuma matéria aguardando revisão.';
+
+  $('posts').innerHTML=(p.posts||[]).map(x=>
+   `<div class="item">
+    <b>${esc(x.title)}</b>
+    <div class="muted">${esc(x.category)} · ${esc(x.author||'Sem autor')} · ${esc(x.status)}</div>
+    <p>${esc(x.subtitle||'')}</p>
+    <button onclick="editPost(${Number(x.id)})">Editar</button>
+   </div>`
+  ).join('')||'Nenhuma publicação criada.';
+
+  $('authmsg').textContent='Acesso autorizado.';
+ }catch(e){
+  $('authmsg').textContent=e.message;
+ }
+}
+
+async function addSource(){
+ try{
+  await api('/sources','POST',{
+   name:$('name').value,
+   feed_url:$('feed').value
+  });
+  $('status').textContent='Fonte cadastrada.';
+  $('name').value='';
+  $('feed').value='';
+  await loadAll();
+ }catch(e){$('status').textContent=e.message;}
+}
+
+async function runIngest(){
+ try{
+  const d=await api('/ingest','POST',{});
+  $('status').textContent=
+   `Coleta concluída: ${d.sources_checked} fontes; ${d.articles_added} novas matérias; ${(d.failures||[]).length} falhas.`;
+  await loadAll();
+ }catch(e){$('status').textContent=e.message;}
+}
+
+async function decide(id,action){
+ try{
+  await api(`/articles/${id}/${action}`,'POST',{});
+  await loadAll();
+ }catch(e){alert(e.message);}
+}
+
+function newPost(){
+ $('postId').value='';
+ $('postTitle').value='';
+ $('postSubtitle').value='';
+ $('postCategory').value='';
+ $('postAuthor').value='';
+ $('postImage').value='';
+ $('postContent').value='';
+ $('postStatus').textContent='Nova publicação — ainda não salva.';
+}
+
+async function savePost(){
+ try{
+  const body={
+   title:$('postTitle').value,
+   subtitle:$('postSubtitle').value,
+   category:$('postCategory').value,
+   author:$('postAuthor').value,
+   cover_image:$('postImage').value,
+   content:$('postContent').value
+  };
+
+  let d;
+  if($('postId').value){
+   d=await api('/editorial/posts/'+$('postId').value,'PUT',body);
+  }else{
+   d=await api('/editorial/posts','POST',body);
+   $('postId').value=d.id;
+  }
+
+  $('postStatus').textContent='Rascunho salvo com sucesso.';
+  await loadAll();
+ }catch(e){
+  $('postStatus').textContent=e.message;
+ }
+}
+
+async function editPost(id){
+ try{
+  const d=await api('/editorial/posts/'+id);
+  const p=d.post;
+
+  $('postId').value=p.id;
+  $('postTitle').value=p.title||'';
+  $('postSubtitle').value=p.subtitle||'';
+  $('postCategory').value=p.category||'';
+  $('postAuthor').value=p.author||'';
+  $('postImage').value=p.cover_image||'';
+  $('postContent').value=p.content||'';
+  $('postStatus').textContent='Editando publicação: '+p.status;
+
+  $('postTitle').scrollIntoView({behavior:'smooth',block:'center'});
+ }catch(e){alert(e.message);}
+}
+
+async function publishPost(){
+ try{
+  const id=$('postId').value;
+  if(!id){
+   $('postStatus').textContent='Salve o rascunho antes de publicar.';
+   return;
+  }
+  await api('/editorial/posts/'+id+'/publish','POST',{});
+  $('postStatus').textContent='Publicação marcada como publicada.';
+  await loadAll();
+ }catch(e){$('postStatus').textContent=e.message;}
+}
+
+async function archivePost(){
+ try{
+  const id=$('postId').value;
+  if(!id){
+   $('postStatus').textContent='Selecione uma publicação salva.';
+   return;
+  }
+  if(!confirm('Deseja arquivar esta publicação?'))return;
+  await api('/editorial/posts/'+id+'/archive','POST',{});
+  $('postStatus').textContent='Publicação arquivada.';
+  await loadAll();
+ }catch(e){$('postStatus').textContent=e.message;}
+}
+</script>
+</body>
+</html>
