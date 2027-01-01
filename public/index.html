@@ -1119,4 +1119,44 @@ function shareCNI(network){
 })();
 </script>
 
+
+<script>
+/* CNI NOTÍCIAS — exibição pública das publicações próprias */
+(function () {
+  const anchor = document.getElementById('ultimas');
+  if (!anchor) return;
+  const section = document.createElement('section');
+  section.id = 'publicacoes-cni';
+  section.className = 'section-block';
+  section.innerHTML = '<div class="section-title"><div><h2>Publicações CNI</h2><p>Conteúdo produzido pela redação do CNI NOTÍCIAS</p></div></div><div class="story-grid" id="cni-publications-list"><p>Carregando publicações...</p></div>';
+  anchor.insertAdjacentElement('afterend', section);
+  function esc(value) {
+    return String(value == null ? '' : value).replace(/[&<>"']/g, function (ch) {
+      return ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[ch];
+    });
+  }
+  fetch('/api/editorial/publications', { headers: { 'Accept': 'application/json' }, cache: 'no-store' })
+    .then(function (response) {
+      if (!response.ok) throw new Error('HTTP ' + response.status);
+      return response.json();
+    })
+    .then(function (data) {
+      const items = Array.isArray(data.publications) ? data.publications : [];
+      const list = document.getElementById('cni-publications-list');
+      if (!items.length) {
+        list.innerHTML = '<p>Novas publicações próprias serão exibidas aqui.</p>';
+        return;
+      }
+      list.innerHTML = items.map(function (item) {
+        const date = item.published_at ? new Date(item.published_at).toLocaleDateString('pt-BR') : '';
+        return '<article class="story"><div class="story-copy"><span class="category">' + esc(item.category || 'CNI NOTÍCIAS') + '</span><h3>' + esc(item.title) + '</h3>' + (item.subtitle ? '<p>' + esc(item.subtitle) + '</p>' : '') + '<small>' + esc(item.author || 'Redação CNI') + (date ? ' · ' + esc(date) : '') + '</small></div></article>';
+      }).join('');
+    })
+    .catch(function (error) {
+      const list = document.getElementById('cni-publications-list');
+      if (list) list.innerHTML = '<p>Não foi possível carregar as publicações neste momento.</p>';
+      console.error('CNI NOTÍCIAS: falha ao carregar publicações próprias.', error);
+    });
+})();
+</script>
 </body></html>
