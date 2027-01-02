@@ -194,7 +194,32 @@ async function requireAdmin(request, env) {
   if (!expected) return false;
   return request.headers.get("authorization") === `Bearer ${expected}`;
 }
+const DEFAULT_SOURCES = [
+  ["ABI Bolívia", "https://abi.bo/rss-abi/"],
+  ["Agência Brasil", "https://agenciabrasil.ebc.com.br/rss/ultimasnoticias/feed.xml"],
+  ["Agência Câmara", "https://www.camara.leg.br/noticias/rss/ultimas-noticias"],
+  ["Agência Senado", "https://www12.senado.leg.br/noticias/rss.xml"],
+  ["BBC News Brasil", "https://feeds.bbci.co.uk/portuguese/rss.xml"],
+  ["CNN Brasil", "https://www.cnnbrasil.com.br/rss/"],
+  ["Estadão", "https://www.estadao.com.br/arc/outboundfeeds/feeds/rss/sections/geral/"],
+  ["Folha de S.Paulo", "https://feeds.folha.uol.com.br/poder/rss091.xml"],
+  ["G1", "https://g1.globo.com/rss/g1/"],
+  ["O Globo", "https://oglobo.globo.com/rss/oglobo"],
+  ["Poder360", "https://www.poder360.com.br/feed/"],
+  ["UOL Notícias", "https://rss.uol.com.br/feed/noticias.xml"],
+  ["Valor Econômico", "https://valor.globo.com/rss/valor"]
+];
+
+async function ensureDefaultSources(env) {
+  for (const [name, feedUrl] of DEFAULT_SOURCES) {
+    await env.DB.prepare(
+      "INSERT OR IGNORE INTO sources(name,feed_url,active,created_at) VALUES(?,?,1,CURRENT_TIMESTAMP)"
+    ).bind(name, feedUrl).run();
+  }
+}
+
 async function ingest(env) {
+  await ensureDefaultSources(env);
   const { results: sources } = await env.DB.prepare(
     "SELECT id, name, feed_url FROM sources WHERE active = 1"
   ).all();
@@ -269,6 +294,7 @@ async function handle(request, env) {
   }
 
   if (path === "/api/sources" && request.method === "GET") {
+    await ensureDefaultSources(env);
     const { results } = await env.DB.prepare(
       "SELECT id,name,feed_url,active,last_checked,last_error FROM sources ORDER BY name"
     ).all();
