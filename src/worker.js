@@ -103,21 +103,53 @@ function classifyArticle(title = "", summary = "") {
 function articleRelevance(article) {
   const title = String(article.title || "");
   const summary = String(article.summary || "");
+  const normalizedTitle = normalizeHeadline(title);
+  const normalizedSummary = normalizeHeadline(summary);
   const category = classifyArticle(title, summary).category;
-  const ageHours = article.published_at
-    ? Math.max(0, (Date.now() - new Date(article.published_at).getTime()) / 3600000)
-    : 72;
-  let score = 30;
-  if (title.length >= 35 && title.length <= 120) score += 15;
-  if (summary.length >= 120) score += 15;
-  if (category !== "Brasil") score += 15;
-  if (ageHours <= 6) score += 25;
-  else if (ageHours <= 24) score += 18;
-  else if (ageHours <= 72) score += 8;
-  score = Math.min(100, score);
+
+  const published = article.published_at ? new Date(article.published_at).getTime() : NaN;
+  const ageHours = Number.isFinite(published)
+    ? Math.max(0, (Date.now() - published) / 3600000)
+    : 168;
+
+  // Pontuação distribuída para evitar que quase todas as notícias atinjam 100.
+  let score = 10;
+
+  // Atualidade: perde força gradualmente conforme a notícia envelhece.
+  if (ageHours <= 1) score += 35;
+  else if (ageHours <= 6) score += 30;
+  else if (ageHours <= 12) score += 25;
+  else if (ageHours <= 24) score += 20;
+  else if (ageHours <= 48) score += 12;
+  else if (ageHours <= 72) score += 6;
+
+  // Qualidade e especificidade do título.
+  const titleWords = normalizedTitle.split(" ").filter(Boolean);
+  if (titleWords.length >= 7 && titleWords.length <= 16) score += 15;
+  else if (titleWords.length >= 4 && titleWords.length <= 22) score += 9;
+  if (/\\d/.test(title)) score += 4;
+
+  // Resumo útil, sem premiar textos excessivamente longos.
+  if (summary.length >= 180 && summary.length <= 1800) score += 10;
+  else if (summary.length >= 80) score += 5;
+
+  // Editorias específicas recebem pequeno peso, sem garantir nota alta.
+  if (category !== "Brasil") score += 8;
+
+  // Sinais de impacto público ou relevância imediata.
+  const impactTerms = [
+    "alerta", "urgente", "risco", "emergencia", "acidente", "morte",
+    "morre", "desaparecido", "desaparecidos", "chuva", "enchente",
+    "inundacao", "incendio", "saude", "decisao", "lei", "eleicao",
+    "campeao", "campea", "recorde", "crise", "operacao", "investigacao"
+  ];
+  const impactHits = impactTerms.filter(term => normalizedTitle.includes(term) || normalizedSummary.includes(term)).length;
+  score += Math.min(12, impactHits * 4);
+
+  score = Math.max(0, Math.min(100, Math.round(score)));
   return {
     relevance_score: score,
-    relevance_label: score >= 75 ? "Alta" : score >= 50 ? "Média" : "Baixa"
+    relevance_label: score >= 80 ? "Muito alta" : score >= 65 ? "Alta" : score >= 45 ? "Média" : "Baixa"
   };
 }
 function topicTokens(title = "") {
