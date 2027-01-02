@@ -784,6 +784,44 @@ main.top .section-block:last-of-type{margin-bottom:16px}
 .radar-story.cat-border-educacao{border-left:3px solid #7254a0;padding-left:10px}
 .radar-story.cat-border-brasil{border-left:3px solid #275d85;padding-left:10px}
 .radar-more-head{border-top-color:#c12b42!important}
+</style><style id="cni-editorial-service-redesign">
+/* Identidade editorial: mapas e serviços com linguagem de jornal, não de sala de controle. */
+.cni-world-map{background:#f4f0e8!important;min-height:270px}
+.cni-world-map svg{min-height:270px}
+.cni-world-map .map-caption{color:#61736f!important;letter-spacing:.35px!important;font-size:9px}
+.cni-service-head{background:#fff!important}
+.cni-service-head .eyebrow,.cni-service-head h3{color:#24485c!important}
+.cni-service-status{border:0!important;border-left:3px solid #b34a43!important;background:#f5f0e9!important;color:#536875!important;padding:7px 10px!important}
+.cni-radar-list h4,.cni-global-latest h4{color:#a13e3c!important}
+.cni-global-card{background:#fbfaf7!important;border:1px solid #e4ded4!important}
+.cni-global-card span{color:#a13e3c!important}
+.weather-center{background:#f7f5f0!important;border:1px solid #ded8ce!important;color:#263d4b!important;box-shadow:0 5px 18px rgba(32,48,58,.06)!important;padding:22px!important}
+.weather-heading{border-bottom:1px solid #ded8ce;padding-bottom:15px}
+.weather-kicker{color:#a34a42!important;letter-spacing:1.1px!important}
+.weather-heading h2{color:#18384d!important;font-family:Georgia,serif!important;letter-spacing:0!important;font-size:27px!important}
+.weather-heading p{color:#687985!important;font-size:12px!important}
+.weather-brand{color:#18384d!important;border-color:#d9d1c6!important}
+.weather-brand b{color:#a34a42!important}
+.weather-search{background:#fff!important;border:1px solid #e1dbd1!important;padding:12px!important}
+.weather-pin{color:#a34a42!important}
+.weather-search-label{color:#344f60!important}
+.weather-search input{background:#fbfaf7!important;border:1px solid #d9d3c9!important;color:#233b4b!important}
+.weather-search input:focus{border-color:#a34a42!important}
+.weather-search button{background:#a94c43!important;color:#fff!important;border-radius:2px}
+.weather-region{background:#fff!important;border:1px solid #e2ddd4!important;min-height:158px!important}
+.weather-region .region-name{color:#a34a42!important}
+.weather-region strong{color:#1d3c50!important;font-family:Georgia,serif!important;font-size:15px!important}
+.weather-region small{color:#7a858b!important}
+.weather-icon{color:#c18a42!important;opacity:.9!important}
+.weather-region a{color:#435b69!important;border-color:#eee9e1!important}
+.weather-region a:hover{color:#a34a42!important}
+.weather-bottom>div{background:#fff!important;border-left:2px solid #b34a43!important}
+.weather-bottom b{color:#29475a!important}
+.weather-bottom span{color:#71808a!important}
+.weather-result{background:#fff!important;border:1px solid #e1dbd1!important;color:#506675!important}
+.radar-more-head{border-top-color:#b34a43!important}
+.radar-more-head strong{font-family:Georgia,serif!important;font-size:13px!important;letter-spacing:.2px!important;color:#29475a!important}
+@media(max-width:760px){.weather-center{padding:14px!important}.weather-heading h2{font-size:23px!important}}
 </style></head><body>
 <div class="topline"><div class="shell"><span>JORNALISMO • CONTEXTO • TRANSPARÊNCIA</span><span id="date"></span></div></div>
 <div aria-label="Indicadores de mercado — consulta de 27 de dezembro de 2026" class="cni-marketbar">
@@ -881,23 +919,34 @@ main.top .section-block:last-of-type{margin-bottom:16px}
 </style>
 <div class="section-title service-section-heading"><div><span class="eyebrow">CNI NOTÍCIAS · FERRAMENTAS PARA O LEITOR</span><h2>PAINÉIS E SERVIÇOS</h2></div></div>
 <section class="cni-service-panel" id="radar-mundial" aria-label="Radar Mundial CNI">
-<div class="cni-service-head"><div><span class="eyebrow">MONITORAMENTO INTERNACIONAL</span><h3>Radar Mundial</h3><p>Acompanhe os principais acontecimentos por região e editoria.</p></div><span class="cni-service-status" id="cni-radar-status">CARREGANDO NOTÍCIAS</span></div>
+<div class="cni-service-head"><div><span class="eyebrow">JORNALISMO INTERNACIONAL</span><h3>Radar Mundial</h3><p>Acompanhe os principais acontecimentos por região e editoria.</p></div><span class="cni-service-status" id="cni-radar-status">CARREGANDO NOTÍCIAS</span></div>
 <div class="cni-radar-body"><div class="cni-world-map">
-<svg viewBox="0 0 760 300" role="img" aria-label="Mapa esquemático de conexões entre regiões do mundo">
-<defs><pattern id="cni-map-grid" width="28" height="28" patternUnits="userSpaceOnUse"><path d="M28 0H0V28" fill="none" stroke="#2c6079" stroke-opacity=".35" stroke-width=".7"/></pattern><radialGradient id="cni-map-glow"><stop stop-color="#36d9ed" stop-opacity=".28"/><stop offset="1" stop-color="#36d9ed" stop-opacity="0"/></radialGradient></defs>
-<rect width="760" height="300" fill="url(#cni-map-grid)"/>
-<g fill="#1a506c" stroke="#4d91a9" stroke-width="1.2" opacity=".95">
-<path d="M76 79l35-25 53-7 30 16 39-2 21 22-15 21-35 4-11 24-28 10-13 31-28-5-15-24-28-6-17-27zM199 163l30 8 17 27-7 32-19 27-17-19-8-34zM335 68l27-18 36 7 16 19-11 18-33 4-18-11zM358 111l41-10 37 18 17 34-16 49-20 37-22-9-15-45-28-23-12-28zM423 71l43-22 62 8 42-8 49 20 28 34-24 22-42-5-21 21-37-7-22 22-33-10-14-34-35-7zM594 197l33-13 31 17-8 26-37 8-25-17z"/>
+<svg viewBox="0 0 760 300" role="img" aria-label="Mapa-múndi ilustrado para a editoria internacional">
+<rect width="760" height="300" fill="#f4f0e8"/>
+<g fill="#d8e5df" stroke="#8ca99f" stroke-width="1.5" stroke-linejoin="round">
+<path d="M70 74l22-22 38-13 31 7 17 19 28-5 21 13 12 22-17 19-27 3-10 23-25 8-13 29-23-5-14-24-23-8-17-29z"/>
+<path d="M205 167l27 5 22 23-4 35-18 37-17 16-14-20-7-34z"/>
+<path d="M333 70l22-18 31 3 16 16-7 17-25 8-19-9z"/>
+<path d="M355 112l32-13 36 13 22 27-5 37-18 42-15 30-19-8-14-38-20-23-11-34z"/>
+<path d="M411 72l38-22 49 3 30-9 40 12 39-2 35 25 17 25-21 20-35-5-20 20-35-8-23 19-29-11-17-28-29-4z"/>
+<path d="M594 204l28-14 30 13-4 26-32 12-27-16z"/>
+<path d="M684 251l11-5 8 8-9 9-12-3z"/>
 </g>
-<g fill="none" stroke="#43dced" stroke-width="1.5" stroke-dasharray="5 6" opacity=".8"><path d="M148 105Q280 5 390 115T610 93"/><path d="M148 105Q260 220 390 115T610 93"/><path d="M390 115Q490 230 610 93"/></g>
-<g fill="#61f0ff" stroke="#e8ffff" stroke-width="1.5"><circle cx="148" cy="105" r="5"/><circle cx="390" cy="115" r="5"/><circle cx="610" cy="93" r="5"/><circle cx="475" cy="206" r="4"/><circle cx="245" cy="215" r="4"/></g>
-<g fill="#d9f8ff" font-family="Arial,sans-serif" font-size="11" font-weight="700"><text x="112" y="91">AMÉRICAS</text><text x="366" y="99">EUROPA</text><text x="590" y="77">ÁSIA</text><text x="440" y="226">ÁFRICA</text><text x="207" y="235">BRASIL</text></g>
-</svg><span class="map-caption">VISÃO ESQUEMÁTICA DE CONEXÕES REGIONAIS · NÃO É RASTREAMENTO EM TEMPO REAL</span>
+<g fill="#b34a43" stroke="#fff" stroke-width="2">
+<circle cx="145" cy="111" r="6"/><circle cx="239" cy="217" r="5"/><circle cx="386" cy="123" r="6"/><circle cx="476" cy="210" r="5"/><circle cx="588" cy="105" r="6"/>
+</g>
+<g fill="#304b5a" font-family="Arial,sans-serif" font-size="12" font-weight="700">
+<text x="104" y="96">AMÉRICAS</text><text x="207" y="244">BRASIL</text><text x="364" y="103">EUROPA</text><text x="447" y="233">ÁFRICA</text><text x="572" y="88">ÁSIA</text>
+</g>
+<g fill="#758b87" font-family="Arial,sans-serif" font-size="9" letter-spacing="1.4">
+<text x="28" y="278">MAPA-MÚNDI · CONTEXTO DA COBERTURA INTERNACIONAL</text>
+</g>
+</svg><span class="map-caption">MAPA-MÚNDI · REGIÕES DA COBERTURA CNI</span>
 </div><div class="cni-radar-list"><h4>DESTAQUES INTERNACIONAIS</h4><div id="cni-radar-items"><p>Carregando notícias internacionais...</p></div></div></div>
 <div class="cni-service-note">Atualização automática a partir das notícias aprovadas no CNI NOTÍCIAS.</div>
 </section>
 <section class="cni-service-panel" id="central-global" aria-label="Central Global CNI">
-<div class="cni-service-head"><div><span class="eyebrow">CENTRAL DE ACOMPANHAMENTO</span><h3>Central Global</h3><p>Panorama de política, economia e acontecimentos internacionais.</p></div><span class="cni-service-status" id="cni-global-status">CARREGANDO</span></div>
+<div class="cni-service-head"><div><span class="eyebrow">PANORAMA INTERNACIONAL</span><h3>Central Global</h3><p>Panorama de política, economia e acontecimentos internacionais.</p></div><span class="cni-service-status" id="cni-global-status">CARREGANDO</span></div>
 <div class="cni-global-grid">
 <div class="cni-global-card"><span>POLÍTICA E DIPLOMACIA</span><h4>Decisões e relações internacionais</h4><p>Principais movimentações de governos, instituições e lideranças.</p></div>
 <div class="cni-global-card"><span>ECONOMIA MUNDIAL</span><h4>Mercados e atividade econômica</h4><p>Acompanhe notícias econômicas e seus possíveis impactos.</p></div>
@@ -1161,7 +1210,7 @@ function shareCNI(network){
    const d=await r.json(),items=Array.isArray(d.articles)?d.articles:[];
    if(!items.length){grid.innerHTML='<div class="radar-edition"><h3>Radar CNI</h3><p>Não há notícias aprovadas disponíveis neste momento.</p></div>';state.textContent='AGUARDANDO NOTÍCIAS';}
    else{
-    grid.innerHTML='<div class="radar-edition"><div class="radar-edition-kicker">CNI NOTÍCIAS · MATÉRIAS DA NOSSA REDAÇÃO</div><div class="radar-edition-head"><div><h3>Radar CNI</h3><p>Leia as matérias produzidas pela nossa Central Editorial, sem sair do CNI NOTÍCIAS.</p></div><span class="radar-live-dot">ATUALIZADO</span></div><div class="radar-lead-layout">'+card(items[0],true)+'<div class="radar-secondary">'+items.slice(1,5).map(a=>card(a,false)).join('')+'</div></div>'+(items.length>5?'<div class="radar-more-head"><strong>MAIS NOTÍCIAS</strong></div><div class="radar-more-grid">'+items.slice(5,17).map(a=>card(a,false)).join('')+'</div>':'')+'</div>';
+    grid.innerHTML='<div class="radar-edition"><div class="radar-edition-kicker">CNI NOTÍCIAS · MATÉRIAS DA NOSSA REDAÇÃO</div><div class="radar-edition-head"><div><h3>Radar CNI</h3><p>Leia as matérias produzidas pela nossa Central Editorial, sem sair do CNI NOTÍCIAS.</p></div><span class="radar-live-dot">ATUALIZADO</span></div><div class="radar-lead-layout">'+card(items[0],true)+'<div class="radar-secondary">'+items.slice(1,5).map(a=>card(a,false)).join('')+'</div></div>'+(items.length>5?'<div class="radar-more-head"><strong>OUTRAS MATÉRIAS</strong></div><div class="radar-more-grid">'+items.slice(5,17).map(a=>card(a,false)).join('')+'</div>':'')+'</div>';
     state.textContent='NOTÍCIAS DISPONÍVEIS · '+items.length;
    }
    if(ticker)ticker.textContent='Plantão CNI: '+items.slice(0,4).map(a=>a.title).join(' • ');
