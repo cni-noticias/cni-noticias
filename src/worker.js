@@ -33,6 +33,27 @@ function tag(block, name) {
   const m = block.match(re);
   return m ? decodeXml(m[1]) : "";
 }
+async function readFeedResponse(response) {
+  const buffer = await response.arrayBuffer();
+  const contentType = response.headers.get("content-type") || "";
+  const declared = (contentType.match(/charset\s*=\s*["']?([^;"'\s]+)/i) || [])[1];
+  const candidates = declared ? [declared] : ["utf-8", "windows-1252"];
+  let best = "";
+  for (const charset of candidates) {
+    try {
+      const decoded = new TextDecoder(charset, { fatal: false }).decode(buffer);
+      if (!best || (decoded.match(/\uFFFD/g) || []).length < (best.match(/\uFFFD/g) || []).length) best = decoded;
+      if (!decoded.includes("\uFFFD")) return decoded;
+    } catch (_) {}
+  }
+  if (best.includes("\uFFFD")) {
+    try {
+      const legacy = new TextDecoder("windows-1252").decode(buffer);
+      if ((legacy.match(/\uFFFD/g) || []).length < (best.match(/\uFFFD/g) || []).length) best = legacy;
+    } catch (_) {}
+  }
+  return best;
+}
 function parseFeed(xml, isAtom = false) {
   const chunks = isAtom
     ? [...xml.matchAll(/<entry(?:\s[^>]*)?>([\s\S]*?)<\/entry>/gi)].map(m => m[1])
@@ -232,7 +253,7 @@ async function ingest(env) {
         signal: AbortSignal.timeout(12000)
       });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const xml = await res.text();
+      const xml = await readFeedResponse(res);
       const atom = /<feed[\s>]/i.test(xml);
       const items = parseFeed(xml, atom);
       for (const item of items.slice(0, 30)) {
