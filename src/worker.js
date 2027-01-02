@@ -308,6 +308,56 @@ async function handle(request, env) {
     return json({ ok: true, id: result.meta.last_row_id }, 201);
   }
   if (path === "/api/ingest" && request.method === "POST") return json(await ingest(env));
+  if (path === "/api/editorial/intelligence" && request.method === "GET") {
+    const { results } = await env.DB.prepare(
+      "SELECT a.id,a.title,a.url,a.summary,a.published_at,a.created_at,a.status,s.name AS source_name FROM articles a JOIN sources s ON s.id=a.source_id WHERE a.status IN ('pending','approved') ORDER BY COALESCE(a.published_at,a.created_at) DESC LIMIT 300"
+    ).all();
+    const articles = (results || []).map(article => ({
+      ...article,
+      ...classifyArticle(article.title, article.summary),
+      topic_tokens: [...topicTokens(article.title, article.summary)]
+    }));
+    const groups = [];
+    for (const article of articles) {
+      let group = null;
+      let best = 0;
+      for (const candidate of groups) {
+        const representative = candidate.articles[0];
+        if (!relatedTopic(article, representative)) continue;
+        const shared = [...topicTokens(article.title, article.summary)]
+          .filter(token => topicTokens(representative.title, representative.summary).has(token)).length;
+        if (shared > best) { best = shared; group = candidate; }
+      }
+      if (!group) {
+        group = { id: groups.length + 1, articles: [] };
+        groups.push(group);
+      }
+      group.articles.push(article);
+    }
+    const stories = groups.map(group => {
+      const sources = [...new Set(group.articles.map(article => article.source_name))];
+      const latest = [...group.articles].sort((a,b) => (articleTime(b)||0)-(articleTime(a)||0))[0];
+      const categories = group.articles.map(article => article.category);
+      const category = categories.sort((a,b) => categories.filter(x=>x===b).length-categories.filter(x=>x===a).length)[0] || "Brasil";
+      return {
+        story_id: group.id,
+        headline_candidate: latest.title,
+        category,
+        source_count: sources.length,
+        sources,
+        coverage_count: group.articles.length,
+        corroboration: sources.length >= 2 ? "multiple_sources" : "single_source",
+        publication_gate: sources.length >= 2 ? "eligible_for_editorial_draft" : "needs_additional_confirmation",
+        articles: group.articles.map(({topic_tokens,...article})=>article)
+      };
+    }).sort((a,b)=>b.source_count-a.source_count || b.coverage_count-a.coverage_count);
+    return json({
+      engine: "CNI Intelligence — deterministic source clustering",
+      generative_ai: false,
+      stories,
+      note: "Este endpoint agrupa coberturas e mede convergência entre fontes. Não gera reportagem original nem publica automaticamente; isso exige integração de modelo generativo e regras editoriais adicionais."
+    });
+  }
   if (path === "/api/editorial/queue" && request.method === "GET") {
     const { results } = await env.DB.prepare(
       "SELECT a.id,a.title,a.url,a.summary,a.published_at,a.created_at,s.name AS source_name FROM articles a JOIN sources s ON s.id=a.source_id WHERE a.status='pending' ORDER BY a.created_at DESC LIMIT 100"
