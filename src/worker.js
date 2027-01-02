@@ -170,23 +170,22 @@ function relatedTopic(article, other) {
   if (article.id === other.id) return false;
   const ownTitle = topicTokens(article.title);
   const otherTitle = topicTokens(other.title);
-  const ownAll = topicTokens(article.title, article.summary);
-  const otherAll = topicTokens(other.title, other.summary);
   if (ownTitle.size < 2 || otherTitle.size < 2) return false;
 
-  const titleShared = [...ownTitle].filter(word => otherTitle.has(word)).length;
-  const allShared = [...ownAll].filter(word => otherAll.has(word)).length;
-  const titleRatio = titleShared / Math.max(ownTitle.size, otherTitle.size, 1);
-  const allRatio = allShared / Math.max(ownAll.size, otherAll.size, 1);
+  // O título é a evidência principal. Resumos longos podem compartilhar
+  // palavras de contexto sem descrever o mesmo acontecimento.
+  const shared = [...ownTitle].filter(word => otherTitle.has(word));
+  const titleRatio = shared.length / Math.max(ownTitle.size, otherTitle.size, 1);
+  const shorterRatio = shared.length / Math.max(1, Math.min(ownTitle.size, otherTitle.size));
 
   const aTime = articleTime(article);
   const bTime = articleTime(other);
-  const withinWindow = aTime === null || bTime === null || Math.abs(aTime - bTime) <= 72 * 3600000;
+  const withinWindow = aTime === null || bTime === null || Math.abs(aTime - bTime) <= 36 * 3600000;
   if (!withinWindow) return false;
 
-  // Exige coincidência temática relevante; palavras genéricas não bastam.
-  return (titleShared >= 3 && titleRatio >= 0.5) ||
-    (titleShared >= 2 && titleRatio >= 0.65 && allShared >= 4 && allRatio >= 0.28);
+  // Exige pelo menos duas palavras específicas coincidentes e forte
+  // sobreposição dos títulos; evita juntar notícias só por contexto comum.
+  return shared.length >= 2 && titleRatio >= 0.55 && shorterRatio >= 0.7;
 }
 
 async function requireAdmin(request, env) {
@@ -326,7 +325,10 @@ async function handle(request, env) {
       let bestGroup = null;
       let bestMatches = 0;
       for (const group of groups) {
-        const matches = group.items.filter(item => relatedTopic(article, item)).length;
+        // Compare com a matéria principal do grupo, não com qualquer item.
+        // Isso reduz agrupamentos em cadeia de assuntos apenas vagamente relacionados.
+        const representative = group.items[0];
+        const matches = relatedTopic(article, representative) ? 1 : 0;
         if (matches > bestMatches) {
           bestMatches = matches;
           bestGroup = group;
