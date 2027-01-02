@@ -57,23 +57,47 @@ function normalizeHeadline(value = "") {
 }
 function classifyArticle(title = "", summary = "") {
   const text = normalizeHeadline(title + " " + summary);
-  const rules = [
-    ["Política", ["governo","presidente","ministro","eleicao","congresso","senado","camara","prefeito","governador","politica","partido"]],
-    ["Economia", ["economia","inflacao","juros","pib","mercado","emprego","desemprego","imposto","investimento","empresa","negocio"]],
-    ["Amazônia", ["amazonia","acre","amazonas","rondonia","roraima","amapa","para","floresta","indigena","extrativismo"]],
-    ["Tecnologia", ["tecnologia","inteligencia artificial","ia ","software","internet","digital","inovacao","dados","ciberseguranca"]],
-    ["Agro", ["agro","agricultura","pecuaria","rural","safra","soja","milho","gado","produtor"]],
-    ["Saúde", ["saude","hospital","medico","medicina","sus","vacina","epidemia","paciente"]],
-    ["Educação", ["educacao","escola","universidade","ensino","aluno","professor","pesquisa"]],
-    ["Meio Ambiente", ["meio ambiente","clima","ambiental","desmatamento","queimada","biodiversidade","sustentabilidade"]],
-    ["Internacional", ["internacional","onu","estados unidos","china","russia","ucrania","guerra","uniao europeia"]]
+  const tokens = new Set(text.split(" ").filter(Boolean));
+  const has = (term) => {
+    const normalized = normalizeHeadline(term);
+    return normalized.includes(" ")
+      ? (" " + text + " ").includes(" " + normalized + " ")
+      : tokens.has(normalized);
+  };
+
+  // Prioridade para Esportes evita que referências geográficas no texto
+  // desviem notícias esportivas para a editoria Amazônia.
+  const sportsStrong = [
+    "futebol", "libertadores", "campeonato", "campeã", "campeão",
+    "atleta", "atletas", "clube", "clubes", "seleção", "vôlei",
+    "basquete", "olimpíada", "olímpico", "gol", "partida",
+    "torneio", "esporte", "esportes", "rainha da américa"
   ];
+  if (sportsStrong.some(has)) {
+    return { category: "Esportes", classification: "automática por palavras-chave" };
+  }
+
+  const rules = [
+    ["Política", ["governo","presidente","ministro","eleição","congresso","senado","câmara","prefeito","governador","política","partido","deputado","vereador"]],
+    ["Economia", ["economia","inflação","juros","pib","mercado","emprego","desemprego","imposto","investimento","empresa","negócio","financeiro","dólar"]],
+    ["Amazônia", ["amazônia","acre","amazonas","rondônia","roraima","amapá","pará","floresta","indígena","extrativismo","rio branco","cruzeiro do sul"]],
+    ["Tecnologia", ["tecnologia","inteligência artificial","software","internet","digital","inovação","dados","cibersegurança","aplicativo","robótica"]],
+    ["Agro", ["agro","agricultura","pecuária","rural","safra","soja","milho","gado","produtor","agronegócio"]],
+    ["Saúde", ["saúde","hospital","médico","medicina","sus","vacina","epidemia","paciente","tratamento","doença"]],
+    ["Educação", ["educação","escola","universidade","ensino","aluno","professor","pesquisa","estudante"]],
+    ["Meio Ambiente", ["meio ambiente","clima","ambiental","desmatamento","queimada","biodiversidade","sustentabilidade","poluição"]],
+    ["Internacional", ["internacional","onu","estados unidos","china","rússia","ucrânia","guerra","união europeia","diplomacia"]]
+  ];
+
   let best = { category: "Brasil", score: 0 };
   for (const [category, words] of rules) {
-    const score = words.reduce((sum, word) => sum + (text.includes(normalizeHeadline(word)) ? 1 : 0), 0);
+    const score = words.reduce((sum, word) => sum + (has(word) ? 1 : 0), 0);
     if (score > best.score) best = { category, score };
   }
-  return { category: best.category, classification: best.score ? "automática por palavras-chave" : "sem correspondência; revisão necessária" };
+  return {
+    category: best.category,
+    classification: best.score ? "automática por palavras-chave" : "sem correspondência; revisão necessária"
+  };
 }
 async function requireAdmin(request, env) {
   const expected = env.ADMIN_TOKEN;
