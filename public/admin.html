@@ -174,7 +174,9 @@ async function loadAll(){
     <a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.title)}</a>
     <div class="muted">${esc(x.source_name)} · ${esc(x.published_at||x.created_at||'')}</div>
     <div class="status">Editoria sugerida: ${esc(x.category||'Brasil')} · ${esc(x.classification||'Revisão necessária')}</div>
-    <div class="muted"><b>Relevância editorial: ${esc(x.relevance_label||'A avaliar')}</b> (${Number(x.relevance_score||0)}/100) · ${x.related_topic?'Assunto semelhante a outra notícia da fila':'Sem repetição temática identificada'}</div>
+    <div class="muted"><b>Relevância editorial: ${esc(x.relevance_label||'A avaliar')}</b> (${Number(x.relevance_score||0)}/100)</div>
+    <div class="muted">${x.priority_selection?'★ Prioridade da seleção editorial':'Na fila de revisão'} · ${x.related_topic?'Cobertura relacionada: '+Number(x.same_story_count||1)+' matéria(s), em '+(x.coverage_sources||[]).length+' fonte(s)':'Sem cobertura semelhante identificada'}</div>
+    <div class="muted">${esc(x.selection_reason||'')}</div>
     <p>${esc(x.summary||'Sem resumo fornecido pelo feed.')}</p>
     <button onclick="decide(${Number(x.id)},'approve')">Aprovar</button>
     <button class="reject" onclick="decide(${Number(x.id)},'reject')">Rejeitar</button>
