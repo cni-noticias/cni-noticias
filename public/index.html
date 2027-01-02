@@ -1140,7 +1140,7 @@ function shareCNI(network){
       if (!response.ok) throw new Error('HTTP ' + response.status);
       return response.json();
     })
-    .then(function (data) {
+    .then(async function (data) {
       const items = Array.isArray(data.publications) ? data.publications : [];
       const list = document.getElementById('cni-publications-list');
       if (!items.length) {
