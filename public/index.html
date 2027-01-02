@@ -715,6 +715,44 @@ main.top .section-block:last-of-type{margin-bottom:16px}
 .cni-live-foot{display:flex;justify-content:space-between;gap:12px;margin-top:12px;padding-top:9px;border-top:1px solid #294b64;color:#a9bfce;font-size:9px}
 @media(max-width:760px){.cni-live-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.cni-live-head{align-items:flex-start;flex-direction:column}}
 @media(max-width:520px){.cni-live-grid{grid-template-columns:1fr}.cni-live-foot{flex-direction:column}}
+
+/* RADAR CNI — diagramação de jornal digital, sem estética de painel militar */
+.cni-live-news{padding:0!important;background:#fff!important;border:1px solid #d8dee5!important;border-radius:5px!important;color:#142333!important;box-shadow:0 4px 18px rgba(12,35,55,.07)!important}
+.cni-live-head{padding:13px 18px!important;background:#f4f6f8;border-bottom:1px solid #d8dee5!important;align-items:center}
+.cni-live-head h3{font-family:Georgia,serif!important;font-size:19px!important;color:#132b40!important}
+.cni-live-head p{color:#647484!important}
+.cni-live-state{border-color:#b7c6d0!important;color:#176b77!important;background:#fff}
+.cni-live-grid{display:block!important;margin:0!important}
+.radar-edition{padding:18px 20px 20px}
+.radar-edition-kicker{font-size:9px;letter-spacing:2px;font-weight:900;color:#176b77;border-bottom:3px solid #173c54;padding-bottom:9px}
+.radar-edition-kicker span{color:#c3233b}
+.radar-edition-head{display:flex;justify-content:space-between;align-items:end;gap:14px;padding:13px 0 16px}
+.radar-edition-head h3{font-family:Georgia,serif;font-size:32px;line-height:1;margin:0;color:#132b40;letter-spacing:-.8px}
+.radar-edition-head p{margin:5px 0 0;color:#637383;font-size:11px}
+.radar-live-dot{font-size:9px;font-weight:900;letter-spacing:.8px;color:#176b77;border:1px solid #b8d7d8;padding:7px 9px;white-space:nowrap}
+.radar-lead-layout{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(280px,.85fr);gap:20px}
+.radar-lead{padding:3px 18px 10px 0;border-right:1px solid #dce2e7}
+.radar-story-meta{display:flex;flex-wrap:wrap;gap:7px 11px;align-items:center;color:#74808b;font-size:9px}
+.radar-category{font-weight:900;letter-spacing:.7px;color:#176b77;text-transform:uppercase}
+.radar-lead h2{font-family:Georgia,serif;font-size:clamp(23px,3vw,36px);line-height:1.08;letter-spacing:-.55px;margin:11px 0;color:#10283d}
+.radar-lead h2 a,.radar-story h4 a{color:inherit;text-decoration:none}
+.radar-lead h2 a:hover,.radar-story h4 a:hover{color:#176b77}
+.radar-lead>p{font-family:Georgia,serif;font-size:14px;line-height:1.55;color:#485867;margin:10px 0 15px}
+.radar-read{display:inline-block;color:#fff;background:#173c54;padding:9px 12px;font-size:9px;font-weight:900;letter-spacing:.6px;text-decoration:none}
+.radar-secondary{display:grid;grid-template-columns:1fr;align-content:start}
+.radar-story{padding:11px 0;border-bottom:1px solid #e1e6ea;min-width:0}
+.radar-story:first-child{padding-top:3px}
+.radar-story h4{font-family:Georgia,serif;font-size:16px;line-height:1.25;color:#162e42;margin:6px 0}
+.radar-story p{font-size:11px;line-height:1.45;color:#657382;margin:5px 0 0}
+.radar-more-head{display:flex;justify-content:space-between;gap:10px;align-items:center;margin:18px 0 4px;padding:8px 0;border-top:2px solid #173c54;border-bottom:1px solid #dce2e7}
+.radar-more-head strong{font-size:10px;letter-spacing:1px;color:#173c54}
+.radar-more-head span{font-size:9px;color:#7b8792}
+.radar-more-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0 18px}
+.radar-more-grid .radar-story{padding:12px 0}
+.cni-live-empty{padding:20px;color:#687987;font-size:12px}
+.cni-live-foot{padding:9px 18px!important;margin:0!important;background:#f5f7f8;border-top:1px solid #dce2e7!important;color:#6c7a86!important}
+@media(max-width:760px){.radar-lead-layout{grid-template-columns:1fr}.radar-lead{border-right:0;border-bottom:1px solid #dce2e7;padding:0 0 15px}.radar-more-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.radar-edition-head{align-items:start;flex-direction:column}}
+@media(max-width:520px){.radar-edition{padding:14px}.radar-edition-head h3{font-size:27px}.radar-more-grid{grid-template-columns:1fr}.radar-live-dot{white-space:normal}}
 </style></head><body>
 <div class="topline"><div class="shell"><span>JORNALISMO • CONTEXTO • TRANSPARÊNCIA</span><span id="date"></span></div></div>
 <div aria-label="Indicadores de mercado — consulta de 27 de dezembro de 2026" class="cni-marketbar">
@@ -1375,37 +1413,37 @@ function shareCNI(network){
 })();
 </script>
 <script>
-/* CNI NOTÍCIAS — Plantão e Radar alimentados pelo feed público aprovado */
+/* RADAR CNI — primeira página editorial alimentada pelo feed aprovado */
 (function(){
+  const root=document.getElementById('cni-live-news');
   const grid=document.getElementById('cni-live-grid');
   const state=document.getElementById('cni-live-state');
   const updated=document.getElementById('cni-live-updated');
   const ticker=document.querySelector('#top .breaking span');
-  if(!grid)return;
+  if(!root||!grid)return;
   const esc=v=>String(v==null?'':v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-  const safeUrl=v=>{try{const u=new URL(v,location.origin);return /^https?:$/.test(u.protocol)?u.href:'#'}catch(_){return '#'}};
-  const dateText=v=>{const d=new Date(v);return v&&!Number.isNaN(d.getTime())?d.toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}):'Data não informada'};
-  async function refresh(){
-    if(state)state.textContent='ATUALIZANDO';
-    try{
-      const res=await fetch('/api/feed?refresh='+Date.now(),{cache:'no-store',headers:{Accept:'application/json'}});
-      if(!res.ok)throw new Error('HTTP '+res.status);
-      const data=await res.json();
-      const articles=(Array.isArray(data)?data:(data.articles||[])).filter(a=>a&&a.title&&a.url).slice(0,12);
-      if(!articles.length){grid.innerHTML='<p class="cni-live-loading">Ainda não há matérias aprovadas para exibição. A fila editorial continua sob revisão.</p>';if(state)state.textContent='SEM MATÉRIAS APROVADAS';return}
-      grid.innerHTML=articles.map(a=>'<article class="cni-live-card"><small>'+esc(a.category||'CNI NOTÍCIAS')+' · '+esc(dateText(a.published_at||a.approved_at))+'</small><a href="'+esc(safeUrl(a.url))+'" target="_blank" rel="noopener noreferrer">'+esc(a.title)+'</a><p>'+esc((a.summary||'Acompanhe a publicação na fonte original.').slice(0,190))+'</p></article>').join('');
-      if(ticker)ticker.textContent='Últimas atualizações: '+articles.slice(0,4).map(a=>a.title).join(' • ');
-      if(state)state.textContent='FEED EDITORIAL ATIVO';
-      if(updated)updated.textContent='Última consulta: '+new Date().toLocaleString('pt-BR');
-    }catch(error){
-      if(state)state.textContent='FEED INDISPONÍVEL';
-      if(updated)updated.textContent='Não foi possível consultar o feed agora. Tentaremos novamente.';
-      console.error('CNI Radar: falha ao atualizar feed aprovado',error);
-    }
+  const url=v=>{try{const u=new URL(v,location.origin);return /^https?:$/.test(u.protocol)?u.href:'#'}catch(_){return '#'}};
+  const dt=v=>{const d=new Date(v);return v&&!Number.isNaN(d.getTime())?d.toLocaleString('pt-BR',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'}):'Horário não informado'};
+  function render(items){
+    const valid=items.filter(a=>a&&a.title&&a.url);
+    if(!valid.length){grid.innerHTML='<p class="cni-live-empty">A redação ainda não aprovou notícias para esta área. Volte em breve.</p>';state.textContent='AGUARDANDO EDIÇÃO';return}
+    const lead=valid[0], secondary=valid.slice(1,5), more=valid.slice(5,11);
+    const meta=a=>'<span class="radar-category">'+esc(a.category||'BRASIL')+'</span><span>'+esc(a.source_name||'Fonte consultada')+'</span><time>'+esc(dt(a.published_at||a.approved_at))+'</time>';
+    const card=a=>'<article class="radar-story"><div class="radar-story-meta">'+meta(a)+'</div><h4><a href="'+esc(url(a.url))+'" target="_blank" rel="noopener noreferrer">'+esc(a.title)+'</a></h4><p>'+esc((a.summary||'Leia a cobertura na fonte original.').slice(0,220))+'</p></article>';
+    grid.innerHTML='<div class="radar-edition"><div class="radar-edition-kicker">CNI NOTÍCIAS <span>·</span> ACONTECE AGORA</div><div class="radar-edition-head"><div><h3>Radar CNI</h3><p>O mundo em movimento. Informação selecionada pela redação.</p></div><span class="radar-live-dot">EDIÇÃO ATUALIZADA</span></div><div class="radar-lead-layout"><article class="radar-lead"><div class="radar-story-meta">'+meta(lead)+'</div><h2><a href="'+esc(url(lead.url))+'" target="_blank" rel="noopener noreferrer">'+esc(lead.title)+'</a></h2><p>'+esc((lead.summary||'Acompanhe a reportagem na fonte original.').slice(0,420))+'</p><a class="radar-read" href="'+esc(url(lead.url))+'" target="_blank" rel="noopener noreferrer">LER NA FONTE ORIGINAL →</a></article><div class="radar-secondary">'+(secondary.length?secondary.map(card).join(''):'<p class="cni-live-empty">Mais manchetes serão exibidas conforme forem aprovadas.</p>')+'</div></div>'+(more.length?'<div class="radar-more-head"><strong>MAIS NOTÍCIAS</strong><span>Últimas aprovações da redação</span></div><div class="radar-more-grid">'+more.map(card).join('')+'</div>':'')+'</div>';
+    if(ticker)ticker.textContent='Plantão CNI: '+valid.slice(0,4).map(a=>a.title).join(' • ');
+    state.textContent='FEED EDITORIAL ATIVO';
   }
-  refresh();
-  window.setInterval(refresh,300000);
-  window.addEventListener('focus',refresh);
-})();
-</script>
+  async function refresh(){
+    state.textContent='ATUALIZANDO EDIÇÃO';
+    try{
+      const response=await fetch('/api/feed?refresh='+Date.now(),{cache:'no-store',headers:{Accept:'application/json'}});
+      if(!response.ok)throw new Error('HTTP '+response.status);
+      const data=await response.json();
+      render(Array.isArray(data)?data:(data.articles||[]));
+      updated.textContent='Consultado em '+new Date().toLocaleString('pt-BR')+' · atualização automática a cada 5 minutos';
+    }catch(error){state.textContent='FEED INDISPONÍVEL';updated.textContent='Não foi possível consultar as notícias aprovadas. Nova tentativa automática em 5 minutos.';console.error('Radar CNI:',error)}
+  }
+  refresh();window.setInterval(refresh,300000);window.addEventListener('focus',refresh);
+})();</script>
 </body></html>
