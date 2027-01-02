@@ -374,6 +374,14 @@ async function handle(request, env) {
     let sources=[]; try{sources=JSON.parse(story.source_refs||"[]")}catch(_){}
     return json({story:{...story,sources}});
   }
+  const newsRoute = path.match(/^\/api\/news\/(\d+)$/);
+  if (newsRoute && request.method === "GET") {
+    const article = await env.DB.prepare(
+      "SELECT a.id,a.title,a.summary,a.published_at,a.approved_at,s.name AS source_name FROM articles a JOIN sources s ON s.id=a.source_id WHERE a.id=? AND a.status='approved'"
+    ).bind(Number(newsRoute[1])).first();
+    if (!article) return json({error:"Notícia não encontrada ou ainda não aprovada."},404);
+    return json({article});
+  }
   if (path === "/api/feed" && request.method === "GET") {
     const { results } = await env.DB.prepare(
       "SELECT a.id,a.title,a.url,a.summary,a.published_at,a.approved_at,s.name AS source_name FROM articles a JOIN sources s ON s.id=a.source_id WHERE a.status='approved' ORDER BY COALESCE(a.published_at,a.created_at) DESC LIMIT 50"
