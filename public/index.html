@@ -849,7 +849,7 @@ main.top .section-block:last-of-type{margin-bottom:16px}
 <section class="front-live-services" id="painéis-servicos">
 <div class="section-title service-section-heading"><div><span class="eyebrow">CNI NOTÍCIAS · FERRAMENTAS PARA O LEITOR</span><h2>PAINÉIS E SERVIÇOS</h2></div></div><section aria-label="Painel Radar Mundial CNI NOTÍCIAS" class="world-radar world-radar-reference" id="radar-mundial">
 <div class="cni-live-news" id="cni-live-news" aria-live="polite">
-  <div class="cni-live-head"><div><span class="eyebrow">REDAÇÃO CNI · ATUALIZAÇÃO AUTOMÁTICA</span><h3>Radar de notícias confirmadas</h3><p>Matérias aprovadas pela redação, com horário e link para a fonte original.</p></div><span class="cni-live-state" id="cni-live-state">CONECTANDO…</span></div>
+  <div class="cni-live-head"><div><span class="eyebrow">REDAÇÃO CNI · ATUALIZAÇÃO AUTOMÁTICA</span><h3>Radar de reportagens CNI</h3><p>Reportagens originais produzidas e publicadas pela redação do CNI NOTÍCIAS.</p></div><span class="cni-live-state" id="cni-live-state">CONECTANDO…</span></div>
   <div class="cni-live-grid" id="cni-live-grid"><p class="cni-live-loading">Carregando notícias aprovadas…</p></div>
   <div class="cni-live-foot"><span id="cni-live-updated">Aguardando atualização</span><span>Atualização automática a cada 5 minutos · sem transmissão simulada</span></div>
 </div>
@@ -1518,7 +1518,7 @@ function shareCNI(network){
     .then(data=>{
       const items=Array.isArray(data.stories)?data.stories:[];
       const list=section.querySelector('#cni-original-stories-list');
-      if(!items.length){list.innerHTML='<p>A redação está reunindo e verificando informações para produzir as primeiras reportagens originais.</p>';return}
+      if(!items.length){list.innerHTML='<p>A redação está cruzando informações de fontes independentes. As reportagens originais aparecerão aqui após a verificação editorial automática.</p>';return}
       list.innerHTML=items.map(s=>'<article style="padding:15px 0;border-bottom:1px solid #e3e8ec"><small style="font-weight:800;color:#187482">'+esc(s.category)+' · '+date(s.published_at)+'</small><h3 style="font-family:Georgia,serif;font-size:21px;margin:7px 0"><a style="color:#132b40;text-decoration:none" href="/?materia='+encodeURIComponent(s.slug)+'">'+esc(s.title)+'</a></h3>'+(s.subtitle?'<p style="color:#637383;margin:0 0 7px">'+esc(s.subtitle)+'</p>':'')+'<p style="margin:0;line-height:1.5">'+esc(s.summary)+'</p><a style="display:inline-block;margin-top:9px;color:#176b77;font-weight:800" href="/?materia='+encodeURIComponent(s.slug)+'">LER REPORTAGEM COMPLETA →</a></article>').join('');
     })
     .catch(()=>{section.querySelector('#cni-original-stories-list').textContent='Não foi possível carregar as reportagens agora.'});
