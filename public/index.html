@@ -676,6 +676,28 @@ main.top .section-block:last-of-type{margin-bottom:16px}
  #top>.commercial-placement .commercial-content{display:flex;flex-direction:column}
  #top>.commercial-placement .commercial-art{width:100%;flex-basis:auto}
 }
+
+/* V50 — eliminar coluna lateral vazia e devolver largura total ao jornal */
+#top>.content-grid{display:block!important;width:100%;max-width:100%;margin:0 auto;grid-template-columns:minmax(0,1fr)!important;gap:0!important}
+#top>.content-grid>.maincol{display:block!important;width:100%!important;max-width:100%!important;min-width:0!important}
+#top>.content-grid>.sidebar{display:grid!important;width:100%!important;max-width:100%!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:14px!important;margin:18px 0 0!important;align-items:start}
+#top>.content-grid>.sidebar>*{min-width:0!important;margin:0!important}
+#top>.content-grid>.maincol>.section-block{width:100%!important;max-width:100%!important}
+#top>.content-grid>.maincol>.section-block>.section-feature{grid-template-columns:minmax(0,1.35fr) minmax(280px,1fr)!important}
+#top>.content-grid>.maincol>.section-block .section-feature>.story{grid-template-columns:minmax(0,1fr) minmax(0,1fr)!important}
+#top>.content-grid>.maincol>.section-block .section-feature>.story .story-image img{height:190px!important;min-height:190px!important}
+#top>.content-grid>.maincol>.section-block .section-side{grid-template-columns:1fr!important}
+#top>.content-grid>.maincol>.section-block .section-side .side-headline{min-height:0!important}
+#top>.content-grid>.maincol>.latest-panel{width:100%;margin-bottom:18px}
+@media(max-width:820px){
+ #top>.content-grid>.sidebar{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+ #top>.content-grid>.maincol>.section-block>.section-feature{grid-template-columns:1fr!important}
+}
+@media(max-width:560px){
+ #top>.content-grid>.sidebar{grid-template-columns:1fr!important}
+ #top>.content-grid>.maincol>.section-block .section-feature>.story{grid-template-columns:1fr!important}
+ #top>.content-grid>.maincol>.section-block .section-feature>.story .story-image img{height:175px!important;min-height:175px!important}
+}
 </style></head><body>
 <div class="topline"><div class="shell"><span>JORNALISMO • CONTEXTO • TRANSPARÊNCIA</span><span id="date"></span></div></div>
 <div aria-label="Indicadores de mercado — consulta de 27 de dezembro de 2026" class="cni-marketbar">
