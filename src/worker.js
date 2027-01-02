@@ -86,6 +86,14 @@ async function handle(request, env) {
     "access-control-allow-headers": "content-type,authorization"
   }});
   if (path === "/api/health") return json({ ok: true, service: "CNI NOTÍCIAS API", version: "2.0" });
+  const publicPublicationRoute = path.match(/^\/api\/editorial\/publications\/([a-z0-9-]+)$/i);
+  if (publicPublicationRoute && request.method === "GET") {
+    const post = await env.DB.prepare(
+      "SELECT id,title,subtitle,slug,content,cover_image,category,author,published_at FROM editorial_posts WHERE slug = ? AND status = 'published'"
+    ).bind(publicPublicationRoute[1]).first();
+    if (!post) return json({ error: "Publicação não encontrada." }, 404);
+    return json({ publication: post });
+  }
   if (path === "/api/editorial/publications" && request.method === "GET") {
     const { results } = await env.DB.prepare(
       "SELECT id,title,subtitle,slug,category,author,published_at,updated_at FROM editorial_posts WHERE status='published' ORDER BY COALESCE(published_at,updated_at) DESC LIMIT 30"
