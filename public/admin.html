@@ -173,6 +173,7 @@ async function loadAll(){
    `<div class="item">
     <a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.title)}</a>
     <div class="muted">${esc(x.source_name)} · ${esc(x.published_at||x.created_at||'')}</div>
+    <div class="status">Editoria sugerida: ${esc(x.category||'Brasil')} · ${esc(x.classification||'Revisão necessária')}</div>
     <p>${esc(x.summary||'Sem resumo fornecido pelo feed.')}</p>
     <button onclick="decide(${Number(x.id)},'approve')">Aprovar</button>
     <button class="reject" onclick="decide(${Number(x.id)},'reject')">Rejeitar</button>
@@ -211,7 +212,7 @@ async function runIngest(){
  try{
   const d=await api('/ingest','POST',{});
   $('status').textContent=
-   `Coleta concluída: ${d.sources_checked} fontes; ${d.articles_added} novas matérias; ${(d.failures||[]).length} falhas.`;
+   `Coleta concluída: ${d.sources_checked} fontes; ${d.articles_added} novas matérias; ${d.duplicates_skipped||0} duplicadas ignoradas; ${(d.failures||[]).length} falhas.`;
   await loadAll();
  }catch(e){$('status').textContent=e.message;}
 }
