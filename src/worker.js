@@ -390,24 +390,17 @@ async function handle(request, env) {
   }
   const storyRoute=path.match(/^\/api\/stories\/([a-z0-9-]+)$/i);
   if (storyRoute && request.method === "GET") {
-    const story=await env.DB.prepare("SELECT title,subtitle,slug,summary,content,category,source_count,source_refs,published_at FROM editorial_stories WHERE slug=? AND status='published'").bind(storyRoute[1]).first();
+    const story=await env.DB.prepare("SELECT title,subtitle,slug,summary,content,category,published_at FROM editorial_stories WHERE slug=? AND status='published'").bind(storyRoute[1]).first();
     if(!story)return json({error:"Matéria não encontrada."},404);
-    let sources=[]; try{sources=JSON.parse(story.source_refs||"[]")}catch(_){}
-    return json({story:{...story,sources}});
+    return json({story});
   }
-  const newsRoute = path.match(/^\/api\/news\/(\d+)$/);
-  if (newsRoute && request.method === "GET") {
-    const article = await env.DB.prepare(
-      "SELECT a.id,a.title,a.summary,a.published_at,a.approved_at,s.name AS source_name FROM articles a JOIN sources s ON s.id=a.source_id WHERE a.id=? AND a.status='approved'"
-    ).bind(Number(newsRoute[1])).first();
-    if (!article) return json({error:"Notícia não encontrada ou ainda não aprovada."},404);
-    return json({article});
-  }
+  // O feed público contém exclusivamente matérias autorais já produzidas pela Central Editorial.
+  // URLs e nomes dos veículos usados na apuração permanecem internos.
   if (path === "/api/feed" && request.method === "GET") {
     const { results } = await env.DB.prepare(
-      "SELECT a.id,a.title,a.url,a.summary,a.published_at,a.approved_at,s.name AS source_name FROM articles a JOIN sources s ON s.id=a.source_id WHERE a.status='approved' ORDER BY COALESCE(a.published_at,a.created_at) DESC LIMIT 50"
+      "SELECT title,subtitle,slug,summary,category,published_at FROM editorial_stories WHERE status='published' ORDER BY published_at DESC LIMIT 60"
     ).all();
-    return json({ articles: (results || []).map(article => ({ ...article, ...classifyArticle(article.title, article.summary) })) });
+    return json({ articles: (results || []).map(story => ({ ...story, id: story.slug })) });
   }
   if (path.startsWith("/api/") && !(await requireAdmin(request, env))) {
     return json({ error: "Acesso administrativo não autorizado." }, 401);
