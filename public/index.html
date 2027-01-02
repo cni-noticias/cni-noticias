@@ -1032,7 +1032,7 @@ function shareCNI(network){
 
   function renderArticles(articles) {
     const valid = articles.filter(function (article) {
-      return article && article.title && safeArticleURL(article.url);
+      return article && article.title && article.slug;
     }).slice(0, 12);
 
     if (!valid.length) {
@@ -1049,19 +1049,17 @@ function shareCNI(network){
       const time = document.createElement('time');
       time.textContent = formatDate(article.published_at || article.approved_at);
       const category = document.createElement('b');
-      category.textContent = 'NOTÍCIAS';
+      category.textContent = article.category || 'CNI NOTÍCIAS';
       const link = document.createElement('a');
-      link.href = safeArticleURL(article.url);
-      link.target = '_blank';
-      link.rel = 'noopener noreferrer';
+      link.href = '/?materia=' + encodeURIComponent(article.slug);
       link.textContent = article.title;
-      link.setAttribute('aria-label', 'Abrir notícia na fonte original: ' + article.title);
+      link.setAttribute('aria-label', 'Ler resumo produzido pela redação CNI: ' + article.title);
       row.append(time, category, link);
       fragment.appendChild(row);
     });
 
     section.appendChild(fragment);
-    if (status) status.textContent = 'ATUALIZADO · ' + valid.length + ' NOTÍCIAS APROVADAS';
+    if (status) status.textContent = 'ATUALIZADO · ' + valid.length + ' MATÉRIAS CNI';
   }
 
   async function loadApprovedNews() {
@@ -1152,8 +1150,8 @@ function shareCNI(network){
  const esc=v=>String(v==null?'':v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  const dt=v=>{const d=new Date(v);return v&&!Number.isNaN(d.getTime())?d.toLocaleString('pt-BR',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'}):'Atualização recente'};
  function card(a,lead){
-  const url='/?noticia='+encodeURIComponent(a.id);
-  return '<article class="'+(lead?'radar-lead':'radar-story')+'"><div class="radar-story-meta"><span class="radar-category">'+esc(a.category||'BRASIL')+'</span><time>'+esc(dt(a.published_at||a.approved_at))+'</time><span>Fonte: '+esc(a.source_name||'Fonte cadastrada')+'</span></div><h'+(lead?'2':'4')+'><a href="'+url+'">'+esc(a.title)+'</a></h'+(lead?'2':'4')+'><p>'+esc(a.summary||'Resumo complementar em preparação pela redação.')+'</p><a class="radar-read" href="'+url+'">LER RESUMO NO CNI NOTÍCIAS →</a></article>';
+  const url='/?materia='+encodeURIComponent(a.slug);
+  return '<article class="'+(lead?'radar-lead':'radar-story')+'"><div class="radar-story-meta"><span class="radar-category">'+esc(a.category||'BRASIL')+'</span><time>'+esc(dt(a.published_at||a.approved_at))+'</time><span>REDAÇÃO CNI</span></div><h'+(lead?'2':'4')+'><a href="'+url+'">'+esc(a.title)+'</a></h'+(lead?'2':'4')+'><p>'+esc(a.summary||'Resumo complementar em preparação pela redação.')+'</p><a class="radar-read" href="'+url+'">LER RESUMO NO CNI NOTÍCIAS →</a></article>';
  }
  async function refresh(){
   state.textContent='ATUALIZANDO NOTÍCIAS';
@@ -1163,7 +1161,7 @@ function shareCNI(network){
    const d=await r.json(),items=Array.isArray(d.articles)?d.articles:[];
    if(!items.length){grid.innerHTML='<div class="radar-edition"><h3>Radar CNI</h3><p>Não há notícias aprovadas disponíveis neste momento.</p></div>';state.textContent='AGUARDANDO NOTÍCIAS';}
    else{
-    grid.innerHTML='<div class="radar-edition"><div class="radar-edition-kicker">CNI NOTÍCIAS · RESUMOS E FONTES</div><div class="radar-edition-head"><div><h3>Radar CNI</h3><p>Leia os resumos sem sair do CNI NOTÍCIAS. A fonte é identificada em cada notícia.</p></div><span class="radar-live-dot">ATUALIZADO</span></div><div class="radar-lead-layout">'+card(items[0],true)+'<div class="radar-secondary">'+items.slice(1,5).map(a=>card(a,false)).join('')+'</div></div>'+(items.length>5?'<div class="radar-more-head"><strong>MAIS NOTÍCIAS</strong></div><div class="radar-more-grid">'+items.slice(5,17).map(a=>card(a,false)).join('')+'</div>':'')+'</div>';
+    grid.innerHTML='<div class="radar-edition"><div class="radar-edition-kicker">CNI NOTÍCIAS · MATÉRIAS DA NOSSA REDAÇÃO</div><div class="radar-edition-head"><div><h3>Radar CNI</h3><p>Leia as matérias produzidas pela nossa Central Editorial, sem sair do CNI NOTÍCIAS.</p></div><span class="radar-live-dot">ATUALIZADO</span></div><div class="radar-lead-layout">'+card(items[0],true)+'<div class="radar-secondary">'+items.slice(1,5).map(a=>card(a,false)).join('')+'</div></div>'+(items.length>5?'<div class="radar-more-head"><strong>MAIS NOTÍCIAS</strong></div><div class="radar-more-grid">'+items.slice(5,17).map(a=>card(a,false)).join('')+'</div>':'')+'</div>';
     state.textContent='NOTÍCIAS DISPONÍVEIS · '+items.length;
    }
    if(ticker)ticker.textContent='Plantão CNI: '+items.slice(0,4).map(a=>a.title).join(' • ');
@@ -1191,7 +1189,6 @@ function shareCNI(network){
         page.id='cni-original-story-page';
         page.style.cssText='max-width:1000px;margin:28px auto;padding:28px;background:#fff;border:1px solid #dce2e7;color:#142333';
         const paragraphs=String(s.content||'').split(/\n{2,}/).filter(Boolean).map(p=>'<p style="font-size:17px;line-height:1.8;margin:0 0 18px">'+esc(p)+'</p>').join('');
-        const refs=(s.sources||[]).map(x=>'<li>'+esc(x.source)+' · <a href="'+esc(x.url)+'" target="_blank" rel="noopener noreferrer">Consultar fonte original</a></li>').join('');
         page.innerHTML='<p style="font-size:11px;font-weight:800;letter-spacing:1px;color:#187482">'+esc(s.category||'CNI NOTÍCIAS')+' · REPORTAGEM CNI</p><h1 style="font-family:Georgia,serif;font-size:clamp(30px,5vw,48px);line-height:1.1">'+esc(s.title)+'</h1>'+(s.subtitle?'<p style="font-size:20px;color:#596b78">'+esc(s.subtitle)+'</p>':'')+'<p style="font-size:12px;color:#74808b">Redação CNI NOTÍCIAS · '+date(s.published_at)+'</p><p style="font-size:18px;font-weight:650;line-height:1.6">'+esc(s.summary)+'</p><div>'+paragraphs+'</div><hr><h3>Fontes consultadas</h3><ul>'+refs+'</ul><a href="/" style="display:inline-block;margin-top:18px;padding:11px 16px;background:#10243b;color:#fff;text-decoration:none">← VOLTAR AO CNI NOTÍCIAS</a>';
         if(root)root.hidden=true;
         host.prepend(page);
@@ -1205,7 +1202,7 @@ function shareCNI(network){
   const section=document.createElement('section');
   section.id='cni-original-stories';
   section.style.cssText='margin:22px 0;padding:22px;background:#fff;border:1px solid #d8dee5';
-  section.innerHTML='<div style="border-bottom:3px solid #173c54;padding-bottom:12px"><small style="font-weight:900;letter-spacing:1.5px;color:#176b77">REDAÇÃO CNI · INTELIGÊNCIA ARTIFICIAL</small><h2 style="font-family:Georgia,serif;font-size:27px;color:#132b40;margin:7px 0">Reportagens do CNI NOTÍCIAS</h2><p style="color:#637383;margin:0">Matérias originais produzidas a partir do cruzamento de fontes.</p></div><div id="cni-original-stories-list" style="padding-top:12px">Carregando reportagens...</div>';
+  section.innerHTML='<div style="border-bottom:3px solid #173c54;padding-bottom:12px"><small style="font-weight:900;letter-spacing:1.5px;color:#176b77">REDAÇÃO CNI · INTELIGÊNCIA ARTIFICIAL</small><h2 style="font-family:Georgia,serif;font-size:27px;color:#132b40;margin:7px 0">Reportagens do CNI NOTÍCIAS</h2><p style="color:#637383;margin:0">Matérias originais produzidas pela Central Editorial do CNI NOTÍCIAS.</p></div><div id="cni-original-stories-list" style="padding-top:12px">Carregando reportagens...</div>';
   root.parentNode.insertBefore(section,root);
   fetch('/api/stories',{cache:'no-store'})
     .then(r=>{if(!r.ok)throw new Error('API indisponível');return r.json()})
@@ -1219,22 +1216,7 @@ function shareCNI(network){
 })();
 </script>
 <script>
-/* CNI NOTÍCIAS — página interna de resumo e identificação da fonte */
-(function(){
- const id=new URLSearchParams(location.search).get('noticia');
- if(!id||!/^\d+$/.test(id))return;
- const esc=v=>String(v==null?'':v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
- const host=document.querySelector('main')||document.querySelector('#top')||document.body;
- const page=document.createElement('section');
- page.style.cssText='max-width:960px;margin:28px auto;padding:28px;background:#fff;border:1px solid #dce2e7;color:#142333;position:relative;z-index:2';
- page.innerHTML='<p>Carregando resumo...</p>';host.prepend(page);
- fetch('/api/news/'+id,{cache:'no-store'}).then(r=>{if(!r.ok)throw new Error('Indisponível');return r.json()}).then(d=>{
-  const a=d.article;
-  page.innerHTML='<p style="font-size:11px;font-weight:800;letter-spacing:1px;color:#176b77">CNI NOTÍCIAS · RESUMO INFORMATIVO</p><h1 style="font-family:Georgia,serif;font-size:clamp(28px,4vw,42px);line-height:1.15">'+esc(a.title)+'</h1><p style="font-size:12px;color:#71808c">'+esc(a.published_at||a.approved_at||'Data não informada')+'</p><h2 style="font-size:19px">O que aconteceu</h2><div style="font-size:17px;line-height:1.8;white-space:pre-line">'+esc(a.summary||'Nossa redação ainda está reunindo informações para completar este resumo.')+'</div><hr style="margin:25px 0"><p style="font-size:13px;color:#657582">CNI NOTÍCIAS · Informação resumida e organizada pela nossa redação.</p><a href="/" style="display:inline-block;margin-top:15px;padding:11px 16px;background:#10243b;color:#fff;text-decoration:none">← VOLTAR AO CNI NOTÍCIAS</a>';
-  document.title=a.title+' | CNI NOTÍCIAS';window.scrollTo(0,0);
- }).catch(()=>{page.innerHTML='<p>Não foi possível carregar este resumo. <a href="/">Voltar ao CNI NOTÍCIAS</a></p>'});
-})();
-</script>
+/* Página antiga baseada em notícia externa desativada: a leitura pública usa somente ?materia=slug. */
 <script>
 /* CNI NOTÍCIAS — substituir manchetes ilustrativas por notícias reais do feed */
 (function(){
@@ -1242,7 +1224,7 @@ function shareCNI(network){
  if(!hero)return;
  const esc=v=>String(v==null?'':v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  const date=v=>{const d=new Date(v);return v&&!Number.isNaN(d.getTime())?d.toLocaleString('pt-BR',{dateStyle:'medium',timeStyle:'short'}):'Data não informada'};
- const card=(a,lead)=>'<a class="'+(lead?'hero-main':'hero-small')+'" href="/?noticia='+encodeURIComponent(a.id)+'"><div class="'+(lead?'hero-text':'')+'"><span class="eyebrow">'+esc(a.category||'BRASIL')+' · CNI NOTÍCIAS</span><h'+(lead?'1':'2')+'>'+esc(a.title)+'</h'+(lead?'1':'2')+'><p>'+esc(a.summary||'Resumo disponibilizado pela fonte consultada.')+'</p><small>'+esc(date(a.published_at||a.approved_at))+' · LER NO CNI NOTÍCIAS</small></div></a>';
+ const card=(a,lead)=>'<a class="'+(lead?'hero-main':'hero-small')+'" href="/?materia='+encodeURIComponent(a.slug)+'"><div class="'+(lead?'hero-text':'')+'"><span class="eyebrow">'+esc(a.category||'BRASIL')+' · CNI NOTÍCIAS</span><h'+(lead?'1':'2')+'>'+esc(a.title)+'</h'+(lead?'1':'2')+'><p>'+esc(a.summary||'Resumo produzido pela redação CNI.')+'</p><small>'+esc(date(a.published_at||a.approved_at))+' · LER NO CNI NOTÍCIAS</small></div></a>';
  async function load(){
   try{
    const r=await fetch('/api/feed?front='+Date.now(),{cache:'no-store'});
@@ -1259,7 +1241,7 @@ function shareCNI(network){
 /* CNI Painéis e Serviços — dados reais do feed aprovado */
 (function(){
  const esc=v=>String(v==null?'':v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
- const internal=a=>'/?noticia='+encodeURIComponent(a.id);
+ const internal=a=>'/?materia='+encodeURIComponent(a.slug);
  async function load(){
   try{
    const r=await fetch('/api/feed?services='+Date.now(),{cache:'no-store'});
