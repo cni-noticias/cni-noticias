@@ -51,6 +51,30 @@ function parseFeed(xml, isAtom = false) {
     };
   }).filter(x => x.title && x.url && /^https?:\/\//i.test(x.url));
 }
+function normalizeHeadline(value = "") {
+  return String(value).normalize("NFD").replace(/[\\u0300-\\u036f]/g, "")
+    .toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+}
+function classifyArticle(title = "", summary = "") {
+  const text = normalizeHeadline(title + " " + summary);
+  const rules = [
+    ["Política", ["governo","presidente","ministro","eleicao","congresso","senado","camara","prefeito","governador","politica","partido"]],
+    ["Economia", ["economia","inflacao","juros","pib","mercado","emprego","desemprego","imposto","investimento","empresa","negocio"]],
+    ["Amazônia", ["amazonia","acre","amazonas","rondonia","roraima","amapa","para","floresta","indigena","extrativismo"]],
+    ["Tecnologia", ["tecnologia","inteligencia artificial","ia ","software","internet","digital","inovacao","dados","ciberseguranca"]],
+    ["Agro", ["agro","agricultura","pecuaria","rural","safra","soja","milho","gado","produtor"]],
+    ["Saúde", ["saude","hospital","medico","medicina","sus","vacina","epidemia","paciente"]],
+    ["Educação", ["educacao","escola","universidade","ensino","aluno","professor","pesquisa"]],
+    ["Meio Ambiente", ["meio ambiente","clima","ambiental","desmatamento","queimada","biodiversidade","sustentabilidade"]],
+    ["Internacional", ["internacional","onu","estados unidos","china","russia","ucrania","guerra","uniao europeia"]]
+  ];
+  let best = { category: "Brasil", score: 0 };
+  for (const [category, words] of rules) {
+    const score = words.reduce((sum, word) => sum + (text.includes(normalizeHeadline(word)) ? 1 : 0), 0);
+    if (score > best.score) best = { category, score };
+  }
+  return { category: best.category, classification: best.score ? "automática por palavras-chave" : "sem correspondência; revisão necessária" };
+}
 async function requireAdmin(request, env) {
   const expected = env.ADMIN_TOKEN;
   if (!expected) return false;
@@ -60,7 +84,9 @@ async function ingest(env) {
   const { results: sources } = await env.DB.prepare(
     "SELECT id, name, feed_url FROM sources WHERE active = 1"
   ).all();
-  let added = 0, failed = [];
+  let added = 0, duplicates = 0, failed = [];
+  const existing = await env.DB.prepare("SELECT title FROM articles ORDER BY id DESC LIMIT 1000").all();
+  const knownTitles = new Set((existing.results || []).map(x => normalizeHeadline(x.title)));
   for (const source of sources || []) {
     try {
       const res = await fetch(source.feed_url, {
@@ -72,12 +98,15 @@ async function ingest(env) {
       const atom = /<feed[\s>]/i.test(xml);
       const items = parseFeed(xml, atom);
       for (const item of items.slice(0, 30)) {
+        const normalized = normalizeHeadline(item.title);
+        if (knownTitles.has(normalized)) { duplicates++; continue; }
         const result = await env.DB.prepare(
           `INSERT OR IGNORE INTO articles
            (source_id,title,url,summary,published_at,status,created_at)
            VALUES(?,?,?,?,?,'pending',CURRENT_TIMESTAMP)`
         ).bind(source.id, item.title, item.url, item.summary, item.published_at).run();
-        if (result.meta?.changes) added += result.meta.changes;
+        if (result.meta?.changes) { added += result.meta.changes; knownTitles.add(normalized); }
+        else duplicates++;
       }
       await env.DB.prepare("UPDATE sources SET last_checked=CURRENT_TIMESTAMP,last_error=NULL WHERE id=?").bind(source.id).run();
     } catch (e) {
@@ -86,7 +115,7 @@ async function ingest(env) {
         .bind(String(e.message || e).slice(0, 200), source.id).run();
     }
   }
-  return { sources_checked: sources?.length || 0, articles_added: added, failures: failed };
+  return { sources_checked: sources?.length || 0, articles_added: added, duplicates_skipped: duplicates, failures: failed };
 }
 async function handle(request, env) {
   const url = new URL(request.url);
@@ -146,7 +175,7 @@ async function handle(request, env) {
     const { results } = await env.DB.prepare(
       "SELECT a.id,a.title,a.url,a.summary,a.published_at,a.created_at,s.name AS source_name FROM articles a JOIN sources s ON s.id=a.source_id WHERE a.status='pending' ORDER BY a.created_at DESC LIMIT 100"
     ).all();
-    return json({ articles: results || [] });
+    return json({ articles: (results || []).map(article => ({ ...article, ...classifyArticle(article.title, article.summary) })) });
   }
   const action = path.match(/^\/api\/articles\/(\d+)\/(approve|reject)$/);
   if (action && request.method === "POST") {
