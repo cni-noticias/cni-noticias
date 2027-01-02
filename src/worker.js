@@ -269,13 +269,59 @@ async function handle(request, env) {
       "SELECT a.id,a.title,a.url,a.summary,a.published_at,a.created_at,s.name AS source_name FROM articles a JOIN sources s ON s.id=a.source_id WHERE a.status='pending' ORDER BY a.created_at DESC LIMIT 100"
     ).all();
     const pending = results || [];
-    const articles = pending.map(article => ({
+    const ranked = pending.map(article => ({
       ...article,
       ...classifyArticle(article.title, article.summary),
-      ...articleRelevance(article),
-      related_topic: relatedTopic(article, pending)
+      ...articleRelevance(article)
     })).sort((a, b) => b.relevance_score - a.relevance_score);
-    return json({ articles });
+
+    // Agrupa coberturas semelhantes sem apagar nem fundir os registros originais.
+    const groups = [];
+    for (const article of ranked) {
+      let group = groups.find(item => relatedTopic(article, item.items));
+      if (!group) {
+        group = { id: groups.length + 1, items: [] };
+        groups.push(group);
+      }
+      group.items.push(article);
+    }
+    for (const group of groups) {
+      const sources = [...new Set(group.items.map(item => item.source_name))];
+      for (const article of group.items) {
+        article.topic_group = group.id;
+        article.same_story_count = group.items.length;
+        article.coverage_sources = sources;
+        article.related_topic = group.items.length > 1;
+      }
+    }
+
+    // Seleção equilibrada: no máximo duas notícias por fonte entre as 15 prioritárias.
+    const selected = [];
+    const sourceCounts = new Map();
+    for (const article of ranked) {
+      const count = sourceCounts.get(article.source_name) || 0;
+      if (count >= 2) continue;
+      selected.push(article.id);
+      sourceCounts.set(article.source_name, count + 1);
+      if (selected.length === 15) break;
+    }
+    const selectedIds = new Set(selected);
+    const articles = ranked.map(article => ({
+      ...article,
+      priority_selection: selectedIds.has(article.id),
+      selection_reason: selectedIds.has(article.id)
+        ? "Entre as 15 prioridades, respeitando diversidade de fontes"
+        : "Na fila de revisão; fora da seleção prioritária inicial"
+    }));
+    return json({
+      articles,
+      editorial_selection: {
+        target: 15,
+        selected: selected.length,
+        source_limit: 2,
+        note: "Seleção automática por relevância e diversidade; revisão humana obrigatória."
+      }
+    });
   }
   const action = path.match(/^\/api\/articles\/(\d+)\/(approve|reject)$/);
   if (action && request.method === "POST") {
