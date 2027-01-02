@@ -673,6 +673,14 @@ export default {
     return env.ASSETS.fetch(request);
   },
   async scheduled(controller, env, ctx) {
-    ctx.waitUntil(ingest(env));
+    // Coleta continua a cada cinco minutos. A redação com IA roda
+    // somente no disparo da hora cheia, sem gerar matéria em cada coleta.
+    ctx.waitUntil((async () => {
+      await ingest(env);
+      const scheduledAt = new Date(controller.scheduledTime || Date.now());
+      if (scheduledAt.getUTCMinutes() === 0) {
+        await generateEditorialStories(env, 6);
+      }
+    })());
   }
 };
