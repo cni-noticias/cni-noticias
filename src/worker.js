@@ -253,6 +253,87 @@ async function ingest(env) {
   }
   return { sources_checked: sources?.length || 0, articles_added: added, duplicates_skipped: duplicates, failures: failed };
 }
+
+function makeStorySlug(title, key) {
+  const base = normalizeHeadline(title).replace(/ /g, "-").slice(0, 90) || "materia-cni";
+  return base + "-" + key.slice(0, 10);
+}
+async function generateEditorialStories(env, limit = 6) {
+  if (!env.AI || typeof env.AI.run !== "function") {
+    return { ok: false, generated: 0, reason: "Workers AI ainda não está conectado a este Preview." };
+  }
+  const { results } = await env.DB.prepare(
+    "SELECT a.id,a.title,a.url,a.summary,a.published_at,a.created_at,s.name AS source_name FROM articles a JOIN sources s ON s.id=a.source_id WHERE a.status IN ('pending','approved') ORDER BY COALESCE(a.published_at,a.created_at) DESC LIMIT 300"
+  ).all();
+  const articles = (results || []).map(a => ({...a, ...classifyArticle(a.title,a.summary)}));
+  const groups = [];
+  for (const article of articles) {
+    let match = null;
+    for (const group of groups) {
+      if (relatedTopic(article, group.articles[0])) { match = group; break; }
+    }
+    if (match) match.articles.push(article);
+    else groups.push({articles:[article]});
+  }
+  const candidates = groups.map(group => {
+    const sources = [...new Set(group.articles.map(a=>a.source_name))];
+    const ids = group.articles.map(a=>Number(a.id)).sort((a,b)=>a-b);
+    return {group, sources, key: ids.join("-")};
+  }).filter(x => x.sources.length >= 2)
+    .sort((a,b)=>b.sources.length-a.sources.length || b.group.articles.length-a.group.articles.length)
+    .slice(0, Math.max(1, Math.min(10, limit)));
+  let generated = 0, skipped = 0, failed = [];
+  for (const candidate of candidates) {
+    const exists = await env.DB.prepare("SELECT id FROM editorial_stories WHERE story_key=?").bind(candidate.key).first();
+    if (exists) { skipped++; continue; }
+    const evidence = candidate.group.articles.slice(0, 8).map(a => ({
+      source: a.source_name, headline: a.title, summary: String(a.summary||"").slice(0,1800),
+      published_at: a.published_at, url: a.url
+    }));
+    const prompt = [
+      "Você é a redação do CNI NOTÍCIAS. Escreva uma reportagem original em português brasileiro usando SOMENTE as evidências fornecidas.",
+      "Não invente números, nomes, datas, locais, causas, declarações ou consequências. Se um detalhe não estiver nas evidências, não o afirme.",
+      "Não copie frases extensas dos resumos. Sintetize o que as fontes têm em comum; diferenças ou lacunas devem ser explicitadas.",
+      "Só há confirmação cruzada porque existem fontes independentes listadas; não transforme inferências em fatos.",
+      "Retorne SOMENTE JSON válido, sem markdown, com as chaves: title, subtitle, summary, content, category.",
+      "content deve ser texto em parágrafos, entre 3 e 6 parágrafos. summary com até 450 caracteres. title claro e factual. Não inclua fontes no corpo; serão exibidas separadamente.",
+      "Se as evidências forem insuficientes para uma matéria factual segura, retorne {\"reject\":true,\"reason\":\"...\"}.",
+      "EVIDÊNCIAS: " + JSON.stringify(evidence)
+    ].join("\n\n");
+    try {
+      const result = await env.AI.run("@cf/google/gemma-4-26b-a4b-it", {
+        messages: [
+          {role:"system",content:"Responda exclusivamente com JSON válido. Nunca acrescente fatos que não estejam nas evidências."},
+          {role:"user",content:prompt}
+        ],
+        max_tokens: 1800,
+        temperature: 0.15
+      });
+      let raw = String(result?.response || result?.choices?.[0]?.message?.content || "").trim();
+      raw = raw.replace(/^\x60{3}(?:json)?\s*/i,"").replace(/\s*\x60{3}$/,"");
+      const start=raw.indexOf("{"), end=raw.lastIndexOf("}");
+      if(start<0||end<=start) throw new Error("A IA não retornou JSON válido.");
+      const story=JSON.parse(raw.slice(start,end+1));
+      if(story.reject) { skipped++; continue; }
+      const title=String(story.title||"").trim().slice(0,250);
+      const subtitle=String(story.subtitle||"").trim().slice(0,400);
+      const summary=String(story.summary||"").trim().slice(0,600);
+      const content=String(story.content||"").trim().slice(0,18000);
+      const category=String(story.category||candidate.group.articles[0].category||"Brasil").trim().slice(0,80);
+      if(title.length<12||summary.length<40||content.length<300) throw new Error("Reportagem gerada abaixo do padrão editorial mínimo.");
+      const slug=makeStorySlug(title,candidate.key);
+      await env.DB.prepare(
+        "INSERT OR IGNORE INTO editorial_stories(story_key,title,subtitle,slug,summary,content,category,source_count,source_refs,status,created_at,published_at) VALUES(?,?,?,?,?,?,?,?,?,'published',CURRENT_TIMESTAMP,CURRENT_TIMESTAMP)"
+      ).bind(candidate.key,title,subtitle,slug,summary,content,category,candidate.sources.length,JSON.stringify(evidence.map(e=>({source:e.source,url:e.url,published_at:e.published_at}))))
+       .run();
+      generated++;
+    } catch(error) {
+      failed.push({story_key:candidate.key,error:String(error.message||error).slice(0,220)});
+    }
+  }
+  return {ok:true,generated,skipped,eligible:candidates.length,failed};
+}
+
 async function handle(request, env) {
   const url = new URL(request.url);
   const path = url.pathname;
@@ -281,6 +362,17 @@ async function handle(request, env) {
       "SELECT id,title,subtitle,slug,category,author,published_at,updated_at FROM editorial_posts WHERE status='published' ORDER BY COALESCE(published_at,updated_at) DESC LIMIT 30"
     ).all();
     return json({ publications: results || [] });
+  }
+  if (path === "/api/stories" && request.method === "GET") {
+    const {results}=await env.DB.prepare("SELECT title,subtitle,slug,summary,category,source_count,published_at FROM editorial_stories WHERE status='published' ORDER BY published_at DESC LIMIT 40").all();
+    return json({stories:results||[]});
+  }
+  const storyRoute=path.match(/^\/api\/stories\/([a-z0-9-]+)$/i);
+  if (storyRoute && request.method === "GET") {
+    const story=await env.DB.prepare("SELECT title,subtitle,slug,summary,content,category,source_count,source_refs,published_at FROM editorial_stories WHERE slug=? AND status='published'").bind(storyRoute[1]).first();
+    if(!story)return json({error:"Matéria não encontrada."},404);
+    let sources=[]; try{sources=JSON.parse(story.source_refs||"[]")}catch(_){}
+    return json({story:{...story,sources}});
   }
   if (path === "/api/feed" && request.method === "GET") {
     const { results } = await env.DB.prepare(
@@ -358,6 +450,7 @@ async function handle(request, env) {
       note: "Este endpoint agrupa coberturas e mede convergência entre fontes. Não gera reportagem original nem publica automaticamente; isso exige integração de modelo generativo e regras editoriais adicionais."
     });
   }
+  if (path === "/api/editorial/generate" && request.method === "POST") return json(await generateEditorialStories(env, 6));
   if (path === "/api/editorial/queue" && request.method === "GET") {
     const { results } = await env.DB.prepare(
       "SELECT a.id,a.title,a.url,a.summary,a.published_at,a.created_at,s.name AS source_name FROM articles a JOIN sources s ON s.id=a.source_id WHERE a.status='pending' ORDER BY a.created_at DESC LIMIT 100"
