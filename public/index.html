@@ -753,6 +753,37 @@ main.top .section-block:last-of-type{margin-bottom:16px}
 .cni-live-foot{padding:9px 18px!important;margin:0!important;background:#f5f7f8;border-top:1px solid #dce2e7!important;color:#6c7a86!important}
 @media(max-width:760px){.radar-lead-layout{grid-template-columns:1fr}.radar-lead{border-right:0;border-bottom:1px solid #dce2e7;padding:0 0 15px}.radar-more-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.radar-edition-head{align-items:start;flex-direction:column}}
 @media(max-width:520px){.radar-edition{padding:14px}.radar-edition-head h3{font-size:27px}.radar-more-grid{grid-template-columns:1fr}.radar-live-dot{white-space:normal}}
+
+/* Radar CNI — hierarquia cromática editorial */
+.radar-edition-head h3{color:#123b55!important}
+.radar-title-accent{color:var(--radar-accent,#c12b42)}
+.radar-lead{--radar-accent:#c12b42}
+.radar-story{--radar-accent:#167b8c}
+.radar-story-meta .radar-category{display:inline-block;padding:3px 6px;background:#eaf2f5;border-left:3px solid currentColor;border-radius:2px}
+.radar-category.cat-politica{color:#b12e43;background:#f8ecef}
+.radar-category.cat-economia{color:#18744f;background:#eaf5ef}
+.radar-category.cat-amazonia{color:#28734b;background:#edf5ed}
+.radar-category.cat-internacional{color:#245c91;background:#edf3fa}
+.radar-category.cat-saude{color:#a34b78;background:#f8eef4}
+.radar-category.cat-tecnologia{color:#087e91;background:#eaf6f7}
+.radar-category.cat-agro{color:#7b681e;background:#f7f3e5}
+.radar-category.cat-educacao{color:#7254a0;background:#f2eef8}
+.radar-category.cat-brasil{color:#275d85;background:#edf3f8}
+.radar-lead h2{color:#142e43!important}
+.radar-lead h2 .radar-title-accent{color:#c12b42}
+.radar-lead>p{color:#526b7c!important;border-left:3px solid #25a4b3;padding-left:12px}
+.radar-story h4{color:#173b55!important}
+.radar-story h4 .radar-title-accent{color:var(--radar-accent,#167b8c)}
+.radar-story.cat-border-politica{border-left:3px solid #b12e43;padding-left:10px}
+.radar-story.cat-border-economia{border-left:3px solid #18744f;padding-left:10px}
+.radar-story.cat-border-amazonia{border-left:3px solid #28734b;padding-left:10px}
+.radar-story.cat-border-internacional{border-left:3px solid #245c91;padding-left:10px}
+.radar-story.cat-border-saude{border-left:3px solid #a34b78;padding-left:10px}
+.radar-story.cat-border-tecnologia{border-left:3px solid #087e91;padding-left:10px}
+.radar-story.cat-border-agro{border-left:3px solid #7b681e;padding-left:10px}
+.radar-story.cat-border-educacao{border-left:3px solid #7254a0;padding-left:10px}
+.radar-story.cat-border-brasil{border-left:3px solid #275d85;padding-left:10px}
+.radar-more-head{border-top-color:#c12b42!important}
 </style></head><body>
 <div class="topline"><div class="shell"><span>JORNALISMO • CONTEXTO • TRANSPARÊNCIA</span><span id="date"></span></div></div>
 <div aria-label="Indicadores de mercado — consulta de 27 de dezembro de 2026" class="cni-marketbar">
@@ -1428,9 +1459,11 @@ function shareCNI(network){
     const valid=items.filter(a=>a&&a.title&&a.url);
     if(!valid.length){grid.innerHTML='<p class="cni-live-empty">A redação ainda não aprovou notícias para esta área. Volte em breve.</p>';state.textContent='AGUARDANDO EDIÇÃO';return}
     const lead=valid[0], secondary=valid.slice(1,5), more=valid.slice(5,11);
-    const meta=a=>'<span class="radar-category">'+esc(a.category||'BRASIL')+'</span><span>'+esc(a.source_name||'Fonte consultada')+'</span><time>'+esc(dt(a.published_at||a.approved_at))+'</time>';
-    const card=a=>'<article class="radar-story"><div class="radar-story-meta">'+meta(a)+'</div><h4><a href="'+esc(url(a.url))+'" target="_blank" rel="noopener noreferrer">'+esc(a.title)+'</a></h4><p>'+esc((a.summary||'Leia a cobertura na fonte original.').slice(0,220))+'</p></article>';
-    grid.innerHTML='<div class="radar-edition"><div class="radar-edition-kicker">CNI NOTÍCIAS <span>·</span> ACONTECE AGORA</div><div class="radar-edition-head"><div><h3>Radar CNI</h3><p>O mundo em movimento. Informação selecionada pela redação.</p></div><span class="radar-live-dot">EDIÇÃO ATUALIZADA</span></div><div class="radar-lead-layout"><article class="radar-lead"><div class="radar-story-meta">'+meta(lead)+'</div><h2><a href="'+esc(url(lead.url))+'" target="_blank" rel="noopener noreferrer">'+esc(lead.title)+'</a></h2><p>'+esc((lead.summary||'Acompanhe a reportagem na fonte original.').slice(0,420))+'</p><a class="radar-read" href="'+esc(url(lead.url))+'" target="_blank" rel="noopener noreferrer">LER NA FONTE ORIGINAL →</a></article><div class="radar-secondary">'+(secondary.length?secondary.map(card).join(''):'<p class="cni-live-empty">Mais manchetes serão exibidas conforme forem aprovadas.</p>')+'</div></div>'+(more.length?'<div class="radar-more-head"><strong>MAIS NOTÍCIAS</strong><span>Últimas aprovações da redação</span></div><div class="radar-more-grid">'+more.map(card).join('')+'</div>':'')+'</div>';
+    const categoryClass=a=>{const c=String(a.category||'Brasil').toLowerCase();if(c.includes('amaz'))return 'amazonia';if(c.includes('econom'))return 'economia';if(c.includes('pol'))return 'politica';if(c.includes('intern')||c.includes('mundo'))return 'internacional';if(c.includes('saud'))return 'saude';if(c.includes('tec'))return 'tecnologia';if(c.includes('agro'))return 'agro';if(c.includes('educ'))return 'educacao';return 'brasil'};
+    const titleMarkup=value=>{const t=String(value||'');const cut=t.search(/[,:—–]/);const point=cut>12&&cut<Math.min(72,t.length-8)?cut:t.indexOf(' ',Math.min(t.length,Math.max(18,Math.floor(t.length*.32))));if(point>8&&point<t.length-5)return '<span class="radar-title-accent">'+esc(t.slice(0,point))+'</span>'+esc(t.slice(point));return esc(t)};
+    const meta=a=>'<span class="radar-category cat-'+categoryClass(a)+'">'+esc(a.category||'BRASIL')+'</span><span>'+esc(a.source_name||'Fonte consultada')+'</span><time>'+esc(dt(a.published_at||a.approved_at))+'</time>';
+    const card=a=>'<article class="radar-story cat-border-'+categoryClass(a)+'"><div class="radar-story-meta">'+meta(a)+'</div><h4><a href="'+esc(url(a.url))+'" target="_blank" rel="noopener noreferrer">'+titleMarkup(a.title)+'</a></h4><p>'+esc((a.summary||'Leia a cobertura na fonte original.').slice(0,220))+'</p></article>';
+    grid.innerHTML='<div class="radar-edition"><div class="radar-edition-kicker">CNI NOTÍCIAS <span>·</span> ACONTECE AGORA</div><div class="radar-edition-head"><div><h3>Radar CNI</h3><p>O mundo em movimento. Informação selecionada pela redação.</p></div><span class="radar-live-dot">EDIÇÃO ATUALIZADA</span></div><div class="radar-lead-layout"><article class="radar-lead cat-border-'+categoryClass(lead)+'"><div class="radar-story-meta">'+meta(lead)+'</div><h2><a href="'+esc(url(lead.url))+'" target="_blank" rel="noopener noreferrer">'+titleMarkup(lead.title)+'</a></h2><p>'+esc((lead.summary||'Acompanhe a reportagem na fonte original.').slice(0,420))+'</p><a class="radar-read" href="'+esc(url(lead.url))+'" target="_blank" rel="noopener noreferrer">LER NA FONTE ORIGINAL →</a></article><div class="radar-secondary">'+(secondary.length?secondary.map(card).join(''):'<p class="cni-live-empty">Mais manchetes serão exibidas conforme forem aprovadas.</p>')+'</div></div>'+(more.length?'<div class="radar-more-head"><strong>MAIS NOTÍCIAS</strong><span>Últimas aprovações da redação</span></div><div class="radar-more-grid">'+more.map(card).join('')+'</div>':'')+'</div>';
     if(ticker)ticker.textContent='Plantão CNI: '+valid.slice(0,4).map(a=>a.title).join(' • ');
     state.textContent='FEED EDITORIAL ATIVO';
   }
