@@ -589,6 +589,46 @@ main.top>.manchetes{margin:0 0 var(--cni-section-gap)}
  .newsletter form{margin-top:12px;flex-wrap:wrap}
  #publicacoes-cni .cni-article-detail{margin:12px 0;padding:20px 16px}
 }
+
+/* V48 — compactação do miolo editorial e remoção de vazios */
+main.top{padding-bottom:12px}
+main.top>.section-block{margin:18px 0 22px}
+main.top>.section-block>.section-title{margin-bottom:10px}
+main.top>.section-block .section-feature{gap:10px;grid-template-columns:minmax(0,1.25fr) minmax(220px,.9fr)}
+main.top>.section-block .section-feature>.story{min-height:0}
+main.top>.section-block .section-feature .story-image img{height:168px;min-height:168px;object-fit:cover}
+main.top>.section-block .section-feature .story-copy{padding:10px}
+main.top>.section-block .section-feature .story h3{font-size:14px;line-height:1.25}
+main.top>.section-block .section-feature .story p{font-size:10px;line-height:1.4}
+main.top>.section-block .section-side{gap:8px}
+main.top>.section-block .side-headline{min-height:0;padding:10px 12px;gap:4px}
+main.top>.section-block .side-headline b{font-size:12px;line-height:1.25}
+main.top>.section-block .side-headline small{font-size:8px}
+main.top>.section-block .section-feature>.story .story-image{min-height:168px}
+main.top>.section-block .section-feature>.story .story-image img{width:100%}
+main.top>.commercial-placement{margin:12px 0;padding:6px}
+main.top>.commercial-placement .commercial-content{min-height:0;padding:9px 12px;gap:12px}
+main.top>.commercial-placement .commercial-art{min-height:62px;flex-basis:145px}
+main.top>.commercial-placement .commercial-content h3{font-size:16px;margin:3px 0}
+main.top>.commercial-placement .commercial-content p{font-size:10px}
+main.top>.ad-slot{margin:12px 0;padding:8px}
+main.top .cni-inline-ad{margin:12px 0;padding:10px 12px}
+main.top .cni-demo-ad{margin-bottom:10px}
+main.top .section-block+.commercial-placement{margin-top:8px}
+main.top .commercial-placement+.section-block{margin-top:16px}
+main.top .section-block:last-of-type{margin-bottom:16px}
+@media(max-width:820px){
+ main.top>.section-block .section-feature{grid-template-columns:1fr 1fr}
+ main.top>.section-block .section-feature>.story{grid-template-columns:1fr}
+ main.top>.section-block .section-feature .story-image img{height:145px;min-height:145px}
+}
+@media(max-width:560px){
+ main.top>.section-block .section-feature{grid-template-columns:1fr}
+ main.top>.section-block .section-feature .story-image img{height:165px;min-height:165px}
+ main.top>.section-block .section-side{grid-template-rows:none}
+ main.top>.commercial-placement .commercial-content{flex-direction:column}
+ main.top>.commercial-placement .commercial-art{width:100%;flex-basis:auto}
+}
 </style></head><body>
 <div class="topline"><div class="shell"><span>JORNALISMO • CONTEXTO • TRANSPARÊNCIA</span><span id="date"></span></div></div>
 <div aria-label="Indicadores de mercado — consulta de 27 de dezembro de 2026" class="cni-marketbar">
