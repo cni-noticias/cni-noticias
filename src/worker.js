@@ -100,26 +100,21 @@ async function handle(request, env) {
     ).all();
     return json({ publications: results || [] });
   }
-  if (path === "/api/editorial/publications" && request.method === "GET") {
-    const { results } = await env.DB.prepare(
-      "SELECT id,title,subtitle,slug,category,author,published_at,updated_at FROM editorial_posts WHERE status='published' ORDER BY COALESCE(published_at,updated_at) DESC LIMIT 30"
-    ).all();
-    return json({ publications: results || [] });
-  }
   if (path === "/api/feed" && request.method === "GET") {
     const { results } = await env.DB.prepare(
       "SELECT id,title,url,summary,published_at,approved_at FROM articles WHERE status='approved' ORDER BY COALESCE(published_at,created_at) DESC LIMIT 50"
     ).all();
     return json({ articles: results || [] });
   }
+  if (path.startsWith("/api/") && !(await requireAdmin(request, env))) {
+    return json({ error: "Acesso administrativo não autorizado." }, 401);
+  }
+
   if (path === "/api/sources" && request.method === "GET") {
     const { results } = await env.DB.prepare(
       "SELECT id,name,feed_url,active,last_checked,last_error FROM sources ORDER BY name"
     ).all();
     return json({ sources: results || [] });
-  }
-  if (path.startsWith("/api/") && !(await requireAdmin(request, env))) {
-    return json({ error: "Acesso administrativo não autorizado." }, 401);
   }
   if (path === "/api/sources" && request.method === "POST") {
     const body = await request.json();
