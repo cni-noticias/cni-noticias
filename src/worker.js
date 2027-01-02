@@ -284,9 +284,9 @@ async function handle(request, env) {
   }
   if (path === "/api/feed" && request.method === "GET") {
     const { results } = await env.DB.prepare(
-      "SELECT id,title,url,summary,published_at,approved_at FROM articles WHERE status='approved' ORDER BY COALESCE(published_at,created_at) DESC LIMIT 50"
+      "SELECT a.id,a.title,a.url,a.summary,a.published_at,a.approved_at,s.name AS source_name FROM articles a JOIN sources s ON s.id=a.source_id WHERE a.status='approved' ORDER BY COALESCE(a.published_at,a.created_at) DESC LIMIT 50"
     ).all();
-    return json({ articles: results || [] });
+    return json({ articles: (results || []).map(article => ({ ...article, ...classifyArticle(article.title, article.summary) })) });
   }
   if (path.startsWith("/api/") && !(await requireAdmin(request, env))) {
     return json({ error: "Acesso administrativo não autorizado." }, 401);
