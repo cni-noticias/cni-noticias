@@ -52,7 +52,7 @@ function parseFeed(xml, isAtom = false) {
   }).filter(x => x.title && x.url && /^https?:\/\//i.test(x.url));
 }
 function normalizeHeadline(value = "") {
-  return String(value).normalize("NFD").replace(/[\\u0300-\\u036f]/g, "")
+  return String(value).normalize("NFD").replace(/[\u0300-\u036f]/g, "")
     .toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
 }
 function classifyArticle(title = "", summary = "") {
@@ -152,20 +152,41 @@ function articleRelevance(article) {
     relevance_label: score >= 80 ? "Muito alta" : score >= 65 ? "Alta" : score >= 45 ? "Média" : "Baixa"
   };
 }
-function topicTokens(title = "") {
-  const ignored = new Set(["para","com","uma","que","por","dos","das","nas","nos","sobre","após","entre","mais","como","ser","tem","sua","seu","the","and"]);
-  return normalizeHeadline(title).split(" ").filter(word => word.length > 3 && !ignored.has(word));
+function topicTokens(title = "", summary = "") {
+  const ignored = new Set([
+    "para","com","uma","que","por","dos","das","nas","nos","sobre","apos","entre","mais","como","ser","tem","sua","seu",
+    "the","and","from","this","that","will","says","said","noticia","noticias","brasil","hoje","ontem","segundo","durante",
+    "aponta","diz","novo","nova","pode","deve","faz","fazer","anos","mil","milhoes"
+  ]);
+  return new Set(normalizeHeadline(String(title) + " " + String(summary))
+    .split(" ").filter(word => word.length >= 4 && !ignored.has(word)));
 }
-function relatedTopic(article, others) {
-  const own = new Set(topicTokens(article.title));
-  if (!own.size) return false;
-  return others.some(other => {
-    if (other.id === article.id) return false;
-    const otherTokens = new Set(topicTokens(other.title));
-    const shared = [...own].filter(word => otherTokens.has(word)).length;
-    const ratio = shared / Math.max(own.size, otherTokens.size, 1);
-    return shared >= 2 && ratio >= 0.45;
-  });
+function articleTime(article) {
+  const value = article.published_at || article.created_at;
+  const time = value ? new Date(value).getTime() : NaN;
+  return Number.isFinite(time) ? time : null;
+}
+function relatedTopic(article, other) {
+  if (article.id === other.id) return false;
+  const ownTitle = topicTokens(article.title);
+  const otherTitle = topicTokens(other.title);
+  const ownAll = topicTokens(article.title, article.summary);
+  const otherAll = topicTokens(other.title, other.summary);
+  if (ownTitle.size < 2 || otherTitle.size < 2) return false;
+
+  const titleShared = [...ownTitle].filter(word => otherTitle.has(word)).length;
+  const allShared = [...ownAll].filter(word => otherAll.has(word)).length;
+  const titleRatio = titleShared / Math.max(ownTitle.size, otherTitle.size, 1);
+  const allRatio = allShared / Math.max(ownAll.size, otherAll.size, 1);
+
+  const aTime = articleTime(article);
+  const bTime = articleTime(other);
+  const withinWindow = aTime === null || bTime === null || Math.abs(aTime - bTime) <= 72 * 3600000;
+  if (!withinWindow) return false;
+
+  // Exige coincidência temática relevante; palavras genéricas não bastam.
+  return (titleShared >= 3 && titleRatio >= 0.5) ||
+    (titleShared >= 2 && titleRatio >= 0.65 && allShared >= 4 && allRatio >= 0.28);
 }
 
 async function requireAdmin(request, env) {
@@ -178,8 +199,8 @@ async function ingest(env) {
     "SELECT id, name, feed_url FROM sources WHERE active = 1"
   ).all();
   let added = 0, duplicates = 0, failed = [];
-  const existing = await env.DB.prepare("SELECT title FROM articles ORDER BY id DESC LIMIT 1000").all();
-  const knownTitles = new Set((existing.results || []).map(x => normalizeHeadline(x.title)));
+  // A URL é a identidade técnica da matéria. Não descartar títulos parecidos:
+  // coberturas de agências diferentes precisam permanecer disponíveis para agrupamento editorial.
   for (const source of sources || []) {
     try {
       const res = await fetch(source.feed_url, {
@@ -191,14 +212,12 @@ async function ingest(env) {
       const atom = /<feed[\s>]/i.test(xml);
       const items = parseFeed(xml, atom);
       for (const item of items.slice(0, 30)) {
-        const normalized = normalizeHeadline(item.title);
-        if (knownTitles.has(normalized)) { duplicates++; continue; }
         const result = await env.DB.prepare(
           `INSERT OR IGNORE INTO articles
            (source_id,title,url,summary,published_at,status,created_at)
            VALUES(?,?,?,?,?,'pending',CURRENT_TIMESTAMP)`
         ).bind(source.id, item.title, item.url, item.summary, item.published_at).run();
-        if (result.meta?.changes) { added += result.meta.changes; knownTitles.add(normalized); }
+        if (result.meta?.changes) added += result.meta.changes;
         else duplicates++;
       }
       await env.DB.prepare("UPDATE sources SET last_checked=CURRENT_TIMESTAMP,last_error=NULL WHERE id=?").bind(source.id).run();
@@ -278,12 +297,20 @@ async function handle(request, env) {
     // Agrupa coberturas semelhantes sem apagar nem fundir os registros originais.
     const groups = [];
     for (const article of ranked) {
-      let group = groups.find(item => relatedTopic(article, item.items));
-      if (!group) {
-        group = { id: groups.length + 1, items: [] };
-        groups.push(group);
+      let bestGroup = null;
+      let bestMatches = 0;
+      for (const group of groups) {
+        const matches = group.items.filter(item => relatedTopic(article, item)).length;
+        if (matches > bestMatches) {
+          bestMatches = matches;
+          bestGroup = group;
+        }
       }
-      group.items.push(article);
+      if (!bestGroup) {
+        bestGroup = { id: groups.length + 1, items: [] };
+        groups.push(bestGroup);
+      }
+      bestGroup.items.push(article);
     }
     for (const group of groups) {
       const sources = [...new Set(group.items.map(item => item.source_name))];
