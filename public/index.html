@@ -1479,4 +1479,50 @@ function shareCNI(network){
   }
   refresh();window.setInterval(refresh,300000);window.addEventListener('focus',refresh);
 })();</script>
+
+<script>
+/* CNI NOTÍCIAS — reportagens originais produzidas pela redação com IA */
+(function(){
+  const params=new URLSearchParams(location.search);
+  const slug=params.get('materia');
+  const esc=v=>String(v==null?'':v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const date=v=>{const d=new Date(v);return v&&!Number.isNaN(d.getTime())?d.toLocaleString('pt-BR',{dateStyle:'long',timeStyle:'short'}):'Atualização recente'};
+  const root=document.getElementById('cni-live-news');
+  if(slug){
+    fetch('/api/stories/'+encodeURIComponent(slug),{cache:'no-store'})
+      .then(r=>{if(!r.ok)throw new Error('Matéria não encontrada');return r.json()})
+      .then(data=>{
+        const s=data.story;
+        const host=document.querySelector('main')||document.querySelector('#top')||document.body;
+        const page=document.createElement('section');
+        page.id='cni-original-story-page';
+        page.style.cssText='max-width:1000px;margin:28px auto;padding:28px;background:#fff;border:1px solid #dce2e7;color:#142333';
+        const paragraphs=String(s.content||'').split(/\n{2,}/).filter(Boolean).map(p=>'<p style="font-size:17px;line-height:1.8;margin:0 0 18px">'+esc(p)+'</p>').join('');
+        const refs=(s.sources||[]).map(x=>'<li>'+esc(x.source)+' · <a href="'+esc(x.url)+'" target="_blank" rel="noopener noreferrer">Consultar fonte original</a></li>').join('');
+        page.innerHTML='<p style="font-size:11px;font-weight:800;letter-spacing:1px;color:#187482">'+esc(s.category||'CNI NOTÍCIAS')+' · REPORTAGEM CNI</p><h1 style="font-family:Georgia,serif;font-size:clamp(30px,5vw,48px);line-height:1.1">'+esc(s.title)+'</h1>'+(s.subtitle?'<p style="font-size:20px;color:#596b78">'+esc(s.subtitle)+'</p>':'')+'<p style="font-size:12px;color:#74808b">Redação CNI NOTÍCIAS · '+date(s.published_at)+'</p><p style="font-size:18px;font-weight:650;line-height:1.6">'+esc(s.summary)+'</p><div>'+paragraphs+'</div><hr><h3>Fontes consultadas</h3><ul>'+refs+'</ul><a href="/" style="display:inline-block;margin-top:18px;padding:11px 16px;background:#10243b;color:#fff;text-decoration:none">← VOLTAR AO CNI NOTÍCIAS</a>';
+        if(root)root.hidden=true;
+        host.prepend(page);
+        document.title=s.title+' | CNI NOTÍCIAS';
+        window.scrollTo(0,0);
+      })
+      .catch(()=>{if(root)root.insertAdjacentHTML('beforebegin','<p style="padding:20px">Esta matéria não está disponível. <a href="/">Voltar ao CNI NOTÍCIAS</a></p>')});
+    return;
+  }
+  if(!root)return;
+  const section=document.createElement('section');
+  section.id='cni-original-stories';
+  section.style.cssText='margin:22px 0;padding:22px;background:#fff;border:1px solid #d8dee5';
+  section.innerHTML='<div style="border-bottom:3px solid #173c54;padding-bottom:12px"><small style="font-weight:900;letter-spacing:1.5px;color:#176b77">REDAÇÃO CNI · INTELIGÊNCIA ARTIFICIAL</small><h2 style="font-family:Georgia,serif;font-size:27px;color:#132b40;margin:7px 0">Reportagens do CNI NOTÍCIAS</h2><p style="color:#637383;margin:0">Matérias originais produzidas a partir do cruzamento de fontes.</p></div><div id="cni-original-stories-list" style="padding-top:12px">Carregando reportagens...</div>';
+  root.parentNode.insertBefore(section,root);
+  fetch('/api/stories',{cache:'no-store'})
+    .then(r=>{if(!r.ok)throw new Error('API indisponível');return r.json()})
+    .then(data=>{
+      const items=Array.isArray(data.stories)?data.stories:[];
+      const list=section.querySelector('#cni-original-stories-list');
+      if(!items.length){list.innerHTML='<p>A redação está reunindo e verificando informações para produzir as primeiras reportagens originais.</p>';return}
+      list.innerHTML=items.map(s=>'<article style="padding:15px 0;border-bottom:1px solid #e3e8ec"><small style="font-weight:800;color:#187482">'+esc(s.category)+' · '+date(s.published_at)+'</small><h3 style="font-family:Georgia,serif;font-size:21px;margin:7px 0"><a style="color:#132b40;text-decoration:none" href="/?materia='+encodeURIComponent(s.slug)+'">'+esc(s.title)+'</a></h3>'+(s.subtitle?'<p style="color:#637383;margin:0 0 7px">'+esc(s.subtitle)+'</p>':'')+'<p style="margin:0;line-height:1.5">'+esc(s.summary)+'</p><a style="display:inline-block;margin-top:9px;color:#176b77;font-weight:800" href="/?materia='+encodeURIComponent(s.slug)+'">LER REPORTAGEM COMPLETA →</a></article>').join('');
+    })
+    .catch(()=>{section.querySelector('#cni-original-stories-list').textContent='Não foi possível carregar as reportagens agora.'});
+})();
+</script>
 </body></html>
