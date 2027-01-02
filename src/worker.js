@@ -3,11 +3,21 @@ const JSON_HEADERS = { "content-type": "application/json; charset=utf-8" };
 function json(data, status = 200) {
   return new Response(JSON.stringify(data, null, 2), { status, headers: JSON_HEADERS });
 }
-function cors(response) {
+const ALLOWED_ORIGINS = new Set([
+  "https://cninoticias.com.br",
+  "https://www.cninoticias.com.br",
+  "https://fix-editor-publications-foundation-cni-noticias.francisco-fbb300.workers.dev"
+]);
+
+function cors(response, request) {
   const h = new Headers(response.headers);
-  h.set("access-control-allow-origin", "*");
-  h.set("access-control-allow-methods", "GET,POST,OPTIONS");
-  h.set("access-control-allow-headers", "content-type,authorization");
+  const origin = request.headers.get("origin");
+  if (origin && ALLOWED_ORIGINS.has(origin)) {
+    h.set("access-control-allow-origin", origin);
+    h.set("vary", "Origin");
+    h.set("access-control-allow-methods", "GET,POST,PUT,OPTIONS");
+    h.set("access-control-allow-headers", "content-type,authorization");
+  }
   return new Response(response.body, { status: response.status, headers: h });
 }
 function decodeXml(s = "") {
@@ -81,10 +91,17 @@ async function ingest(env) {
 async function handle(request, env) {
   const url = new URL(request.url);
   const path = url.pathname;
-  if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: {
-    "access-control-allow-origin": "*", "access-control-allow-methods": "GET,POST,OPTIONS",
-    "access-control-allow-headers": "content-type,authorization"
-  }});
+  if (request.method === "OPTIONS") {
+    const origin = request.headers.get("origin");
+    const headers = new Headers();
+    if (origin && ALLOWED_ORIGINS.has(origin)) {
+      headers.set("access-control-allow-origin", origin);
+      headers.set("vary", "Origin");
+      headers.set("access-control-allow-methods", "GET,POST,PUT,OPTIONS");
+      headers.set("access-control-allow-headers", "content-type,authorization");
+    }
+    return new Response(null, { status: 204, headers });
+  }
   if (path === "/api/health") return json({ ok: true, service: "CNI NOTÍCIAS API", version: "2.0" });
   const publicPublicationRoute = path.match(/^\/api\/editorial\/publications\/([a-z0-9-]+)$/i);
   if (publicPublicationRoute && request.method === "GET") {
@@ -277,8 +294,8 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     if (url.pathname.startsWith("/api/")) {
-      try { return cors(await handle(request, env)); }
-      catch (e) { return cors(json({ error: "Erro interno", detail: String(e.message || e) }, 500)); }
+      try { return cors(await handle(request, env), request); }
+      catch (e) { return cors(json({ error: "Erro interno", detail: String(e.message || e) }, 500), request); }
     }
     return env.ASSETS.fetch(request);
   },
