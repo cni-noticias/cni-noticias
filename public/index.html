@@ -1149,8 +1149,21 @@ function shareCNI(network){
       }
       list.innerHTML = items.map(function (item) {
         const date = item.published_at ? new Date(item.published_at).toLocaleDateString('pt-BR') : '';
-        return '<article class="story"><div class="story-copy"><span class="category">' + esc(item.category || 'CNI NOTÍCIAS') + '</span><h3>' + esc(item.title) + '</h3>' + (item.subtitle ? '<p>' + esc(item.subtitle) + '</p>' : '') + '<small>' + esc(item.author || 'Redação CNI') + (date ? ' · ' + esc(date) : '') + '</small></div></article>';
+        return '<article class="story"><div class="story-copy"><span class="category">' + esc(item.category || 'CNI NOTÍCIAS') + '</span><h3><a href="?publicacao=' + encodeURIComponent(item.slug) + '#publicacoes-cni">' + esc(item.title) + '</a></h3>' + (item.subtitle ? '<p>' + esc(item.subtitle) + '</p>' : '') + '<small>' + esc(item.author || 'Redação CNI') + (date ? ' · ' + esc(date) : '') + '</small></div></article>';
       }).join('');
+      const slug = new URLSearchParams(window.location.search).get('publicacao');
+      if (slug) {
+        const detailResponse = await fetch('/api/editorial/publications/' + encodeURIComponent(slug), { cache: 'no-store' });
+        if (!detailResponse.ok) throw new Error('Não foi possível abrir a publicação.');
+        const detailData = await detailResponse.json();
+        const post = detailData.publication;
+        const article = document.createElement('article');
+        article.className = 'story';
+        article.style.cssText = 'margin-top:18px;padding:24px;background:#fff;border:1px solid #d9dee5;';
+        article.innerHTML = '<p class="category">' + esc(post.category || 'CNI NOTÍCIAS') + '</p><h1>' + esc(post.title) + '</h1>' + (post.subtitle ? '<p>' + esc(post.subtitle) + '</p>' : '') + '<small>' + esc(post.author || 'Redação CNI') + '</small>' + (post.cover_image ? '<img src="' + esc(post.cover_image) + '" alt="" style="max-width:100%;height:auto;margin:18px 0;">' : '') + '<div style="white-space:pre-wrap;line-height:1.75;margin-top:22px;">' + esc(post.content) + '</div><p><a href="#publicacoes-cni">← Voltar às publicações</a></p>';
+        section.appendChild(article);
+        document.title = post.title + ' | CNI NOTÍCIAS';
+      }
     })
     .catch(function (error) {
       const list = document.getElementById('cni-publications-list');
