@@ -99,6 +99,43 @@ function classifyArticle(title = "", summary = "") {
     classification: best.score ? "automática por palavras-chave" : "sem correspondência; revisão necessária"
   };
 }
+
+function articleRelevance(article) {
+  const title = String(article.title || "");
+  const summary = String(article.summary || "");
+  const category = classifyArticle(title, summary).category;
+  const ageHours = article.published_at
+    ? Math.max(0, (Date.now() - new Date(article.published_at).getTime()) / 3600000)
+    : 72;
+  let score = 30;
+  if (title.length >= 35 && title.length <= 120) score += 15;
+  if (summary.length >= 120) score += 15;
+  if (category !== "Brasil") score += 15;
+  if (ageHours <= 6) score += 25;
+  else if (ageHours <= 24) score += 18;
+  else if (ageHours <= 72) score += 8;
+  score = Math.min(100, score);
+  return {
+    relevance_score: score,
+    relevance_label: score >= 75 ? "Alta" : score >= 50 ? "Média" : "Baixa"
+  };
+}
+function topicTokens(title = "") {
+  const ignored = new Set(["para","com","uma","que","por","dos","das","nas","nos","sobre","após","entre","mais","como","ser","tem","sua","seu","the","and"]);
+  return normalizeHeadline(title).split(" ").filter(word => word.length > 3 && !ignored.has(word));
+}
+function relatedTopic(article, others) {
+  const own = new Set(topicTokens(article.title));
+  if (!own.size) return false;
+  return others.some(other => {
+    if (other.id === article.id) return false;
+    const otherTokens = new Set(topicTokens(other.title));
+    const shared = [...own].filter(word => otherTokens.has(word)).length;
+    const ratio = shared / Math.max(own.size, otherTokens.size, 1);
+    return shared >= 2 && ratio >= 0.45;
+  });
+}
+
 async function requireAdmin(request, env) {
   const expected = env.ADMIN_TOKEN;
   if (!expected) return false;
@@ -199,7 +236,14 @@ async function handle(request, env) {
     const { results } = await env.DB.prepare(
       "SELECT a.id,a.title,a.url,a.summary,a.published_at,a.created_at,s.name AS source_name FROM articles a JOIN sources s ON s.id=a.source_id WHERE a.status='pending' ORDER BY a.created_at DESC LIMIT 100"
     ).all();
-    return json({ articles: (results || []).map(article => ({ ...article, ...classifyArticle(article.title, article.summary) })) });
+    const pending = results || [];
+    const articles = pending.map(article => ({
+      ...article,
+      ...classifyArticle(article.title, article.summary),
+      ...articleRelevance(article),
+      related_topic: relatedTopic(article, pending)
+    })).sort((a, b) => b.relevance_score - a.relevance_score);
+    return json({ articles });
   }
   const action = path.match(/^\/api\/articles\/(\d+)\/(approve|reject)$/);
   if (action && request.method === "POST") {
