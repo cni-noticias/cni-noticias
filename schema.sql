@@ -19,3 +19,22 @@ CREATE TABLE IF NOT EXISTS articles (
   approved_at TEXT
 );
 CREATE INDEX IF NOT EXISTS idx_articles_status_created ON articles(status, created_at DESC);
+
+
+CREATE TABLE IF NOT EXISTS editorial_posts (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  title TEXT NOT NULL,
+  subtitle TEXT,
+  slug TEXT NOT NULL UNIQUE,
+  content TEXT NOT NULL,
+  cover_image TEXT,
+  category TEXT NOT NULL,
+  author TEXT,
+  status TEXT NOT NULL DEFAULT 'draft'
+    CHECK(status IN ('draft','published','archived')),
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  published_at TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_editorial_posts_status_published
+  ON editorial_posts(status, published_at DESC);

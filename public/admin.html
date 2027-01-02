@@ -26,6 +26,7 @@ button:disabled{opacity:.5;cursor:not-allowed}
 .item a{color:#155da7;font-weight:bold}
 .item p{line-height:1.45;white-space:pre-wrap}
 .status{font-size:12px;font-weight:bold;color:#145ca8}
+.story-group{border:1px solid #cbd8e6;border-radius:10px;margin:16px 0;padding:0 14px;background:#fbfdff}.story-head{padding:14px 0;border-bottom:1px solid #dce4ee}.story-head strong{display:block;color:#102b4e;margin-bottom:5px}.story-item{padding:14px 0 16px}.story-item+.story-item{border-top:1px dashed #cbd8e6}
 @media(max-width:650px){.row{grid-template-columns:1fr}}
 </style>
 </head>
@@ -169,15 +170,37 @@ async function loadAll(){
    </div>`
   ).join('')||'Nenhuma fonte cadastrada.';
 
-  $('queue').innerHTML=(q.articles||[]).map(x=>
-   `<div class="item">
-    <a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.title)}</a>
-    <div class="muted">${esc(x.source_name)} · ${esc(x.published_at||x.created_at||'')}</div>
-    <p>${esc(x.summary||'Sem resumo fornecido pelo feed.')}</p>
-    <button onclick="decide(${Number(x.id)},'approve')">Aprovar</button>
-    <button class="reject" onclick="decide(${Number(x.id)},'reject')">Rejeitar</button>
-   </div>`
-  ).join('')||'Nenhuma matéria aguardando revisão.';
+  const queueArticles=q.articles||[];
+  const storyGroups=new Map();
+  queueArticles.forEach(x=>{
+   const key=x.topic_group!==undefined && x.topic_group!==null ? 'group-'+x.topic_group : 'article-'+x.id;
+   if(!storyGroups.has(key)) storyGroups.set(key,[]);
+   storyGroups.get(key).push(x);
+  });
+  $('queue').innerHTML=[...storyGroups.values()].map((items,index)=>{
+   const primary=items.find(x=>x.priority_selection)||items[0];
+   const sources=[...new Set(items.map(x=>x.source_name).filter(Boolean))];
+   const related=items.length>1;
+   const ordered=[primary,...items.filter(x=>x.id!==primary.id)];
+   return `<section class="story-group">
+    <div class="story-head">
+     <strong>${related?'Cobertura agrupada':'Matéria individual'} · ${items.length} matéria(s)</strong>
+     <div class="muted">${sources.length} fonte(s): ${sources.map(esc).join(' · ')}</div>
+     <div class="muted">Agrupamento automático por semelhança de título e resumo. Confira se as matérias tratam realmente do mesmo acontecimento.</div>
+    </div>
+    ${ordered.map((x,position)=>`<article class="item story-item">
+     <div class="status">${position===0?'MATÉRIA PRINCIPAL PARA ANÁLISE':'OUTRA COBERTURA DO MESMO ASSUNTO'}</div>
+     <a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.title)}</a>
+     <div class="muted">${esc(x.source_name)} · ${esc(x.published_at||x.created_at||'')}</div>
+     <div class="status">Editoria sugerida: ${esc(x.category||'Brasil')} · ${esc(x.classification||'Revisão necessária')}</div>
+     <div class="muted"><b>Relevância editorial: ${esc(x.relevance_label||'A avaliar')}</b> (${Number(x.relevance_score||0)}/100)</div>
+     <div class="muted">${x.priority_selection?'★ Prioridade da seleção editorial':'Na fila de revisão'}</div>
+     <p>${esc(x.summary||'Sem resumo fornecido pelo feed.')}</p>
+     <button onclick="decide(${Number(x.id)},'approve')">Aprovar</button>
+     <button class="reject" onclick="decide(${Number(x.id)},'reject')">Rejeitar</button>
+    </article>`).join('')}
+   </section>`;
+  }).join('')||'Nenhuma matéria aguardando revisão.';
 
   $('posts').innerHTML=(p.posts||[]).map(x=>
    `<div class="item">
@@ -211,7 +234,7 @@ async function runIngest(){
  try{
   const d=await api('/ingest','POST',{});
   $('status').textContent=
-   `Coleta concluída: ${d.sources_checked} fontes; ${d.articles_added} novas matérias; ${(d.failures||[]).length} falhas.`;
+   `Coleta concluída: ${d.sources_checked} fontes; ${d.articles_added} novas matérias; ${d.duplicates_skipped||0} duplicadas ignoradas; ${(d.failures||[]).length} falhas.`;
   await loadAll();
  }catch(e){$('status').textContent=e.message;}
 }
