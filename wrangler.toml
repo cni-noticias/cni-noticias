@@ -23,3 +23,7 @@ database_id = "3ed76f21-6e46-4679-a53b-1eed39654646"
 
 [previews.ai]
 binding = "AI"
+
+[observability.logs]
+enabled = true
+invocation_logs = true
