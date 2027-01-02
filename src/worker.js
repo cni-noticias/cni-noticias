@@ -58,7 +58,18 @@ async function ingest(env) {
         signal: AbortSignal.timeout(12000)
       });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const xml = await res.text();
+      const contentType = res.headers.get("content-type") || "";
+      const headerCharset = contentType.match(/charset\\s*=\\s*["']?([^;"'\\s]+)/i);
+      const xmlBytes = await res.arrayBuffer();
+      const xmlProbe = new TextDecoder("ascii").decode(xmlBytes.slice(0, 256));
+      const xmlCharset = xmlProbe.match(/<\\?xml[^>]*encoding=["']([^"']+)["']/i);
+      const charset = (headerCharset && headerCharset[1]) || (xmlCharset && xmlCharset[1]) || "utf-8";
+      let xml;
+      try {
+        xml = new TextDecoder(charset).decode(xmlBytes);
+      } catch {
+        xml = new TextDecoder("utf-8").decode(xmlBytes);
+      }
       const atom = /<feed[\s>]/i.test(xml);
       const items = parseFeed(xml, atom);
       for (const item of items.slice(0, 30)) {
